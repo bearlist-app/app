@@ -7,9 +7,29 @@ if (mobile) {
     "serviceWorker" in navigator &&
     !navigator.userAgent.includes("BearListAndroid/")
   )
-    void navigator.serviceWorker.register("/sw.js").catch(() => {
-      document.documentElement.dataset.offline = "unavailable";
+    void installOfflineApp();
+}
+
+async function installOfflineApp() {
+  try {
+    const registration = await navigator.serviceWorker.register("/sw.js", {
+      updateViaCache: "none",
     });
+    let lastCheck = Date.now();
+    const update = () => {
+      if (!navigator.onLine || document.hidden || registration.installing)
+        return;
+      lastCheck = Date.now();
+      void registration.update().catch(() => {});
+    };
+    window.addEventListener("online", update);
+    document.addEventListener("visibilitychange", () => {
+      if (Date.now() - lastCheck > 60_000) update();
+    });
+    window.setInterval(update, 5 * 60_000);
+  } catch {
+    document.documentElement.dataset.offline = "unavailable";
+  }
 }
 
 // Commit on transaction completion so a storage quota error is visible.
