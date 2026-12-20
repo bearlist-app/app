@@ -47,7 +47,7 @@ jobs:
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           if [[ "$TARGET" == desktop ]]; then test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"; fi
-      - name: Install Linux dependencies from domestic mirrors
+      - name: Install Linux dependencies from the fastest available mirror
         if: matrix.platform == 'linux-amd64'
         run: bash tools/ci-linux-deps.sh
       - if: runner.os == 'Windows'

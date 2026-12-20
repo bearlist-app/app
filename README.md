@@ -14,6 +14,8 @@ Windows 安装包附带 LICENSE.txt、THIRD-PARTY-NOTICES.txt 与 PRIVACY.md。�
 
 ## 构建与测试
 
+GitHub 构建机比较国内和海外 npm 的同一文件下载速度，按结果选择 Node.js、npm 和 Go 的下载源。测速无结果时 GitHub 默认使用官方海外源，其他环境默认国内源。Linux 依赖独立比较 Ubuntu 官方镜像与国内镜像，保留 APT 签名校验。
+
 正式构建从客户端仓库的 GitHub Actions Secret `BEAR_PUBLIC_URL` 注入 Cloud 的 HTTPS 根地址。缺失时终止打包。PR 仅用不可解析的测试域名验证打包，不上传产物。手动构建时在当前进程设置同名环境变量，不再读取配置文件中的服务地址或接受 `--server` 覆盖。地址会写入构建产物，不能包含登录凭据。更换地址后需重新构建客户端。
 
 使用 Go 版本见 go.mod，Node.js 24，依赖镜像见 tools/mirrors.sh 或 tools/mirrors.ps1。Windows 需 PowerShell 7 和 WiX 3，Linux 需 GTK 3、WebKitGTK 4.1 与托盘依赖，macOS 和 iOS 需 Xcode。Android 需 JDK 与 Android SDK。按当前平台选择目标。
