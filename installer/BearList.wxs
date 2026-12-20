@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="小熊清单" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="BearList" UpgradeCode="D35E95BF-7592-427C-A448-B58D0D644AD9">
-    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" SummaryCodepage="936"/>
+    <Package Description="小熊清单" Manufacturer="BearList" InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" SummaryCodepage="936"/>
     <MajorUpgrade DowngradeErrorMessage="已安装较新版本的小熊清单。" AllowSameVersionUpgrades="yes"/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
     <Icon Id="BearList.ico" SourceFile="apps\desktop\resources\bear.ico"/>
@@ -12,6 +12,10 @@
           <Directory Id="INSTALLDIR" Name="BearList">
             <Component Id="Client" Guid="3FC81EA9-DABC-431E-8BDD-E91F1DCF19D3" Win64="yes">
               <RegistryValue Root="HKCU" Key="Software\BearList\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+              <RegistryValue Root="HKCU" Key="Software\BearList\Installer" Name="ManualTransfers" Type="string" Value="[MANUALTRANSFERS]"/>
+              <File Id="License" Name="LICENSE.txt" Source="LICENSE"/>
+              <File Id="Privacy" Name="PRIVACY.md" Source="PRIVACY.md"/>
+              <File Id="Notices" Name="THIRD-PARTY-NOTICES.txt" Source="build\installer\THIRD-PARTY-NOTICES.txt"/>
               <File Id="ClientExe" Name="小熊清单.exe" Source="build\installer\BearList.exe"/>
               <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
               <Shortcut Id="Desktop" Directory="DesktopFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
@@ -24,11 +28,28 @@
       <Directory Id="ProgramMenuFolder"/>
     </Directory>
     <Feature Id="BearList" Title="小熊清单" Level="1"><ComponentRef Id="Client"/></Feature>
+    <Property Id="MANUALTRANSFERS">
+      <RegistrySearch Id="ExistingManualTransfers" Root="HKCU" Key="Software\BearList\Installer" Name="ManualTransfers" Type="raw" Win64="yes"/>
+    </Property>
     <UIRef Id="WixUI_InstallDir"/>
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
     <UI>
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="5">NOT Installed</Publish>
-      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="5">1</Publish>
+      <Dialog Id="BearPrivacy" Width="370" Height="270" Title="小熊清单安装向导">
+        <Control Id="Heading" Type="Text" X="20" Y="15" Width="330" Height="20" Text="隐私与联网选项"/>
+        <Control Id="Body" Type="Text" X="20" Y="43" Width="330" Height="118" Text="小熊清单需要联网登录并验证账号权益。默认自动同步个人清单和附件，并定期检查和下载更新。使用协作、日历、统计等在线功能时，相应数据会发送至服务端。关闭个人清单同步不会停用这些服务。&#xD;&#xA;&#xD;&#xA;详情见安装目录中的 PRIVACY.md 或 github.com/bearlist-app/app/blob/main/PRIVACY.md。若不同意，请取消安装。"/>
+        <Control Id="Manual" Type="CheckBox" X="20" Y="169" Width="330" Height="38" Property="MANUALTRANSFERS" CheckBoxValue="1" Text="仅手动同步个人清单和检查更新（仍需联网登录）"/>
+        <Control Id="Back" Type="PushButton" X="173" Y="243" Width="56" Height="17" Text="上一步">
+          <Publish Event="NewDialog" Value="WelcomeDlg">1</Publish>
+        </Control>
+        <Control Id="Next" Type="PushButton" X="230" Y="243" Width="56" Height="17" Default="yes" Text="下一步">
+          <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="取消">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="BearPrivacy" Order="5">NOT Installed</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="BearPrivacy" Order="5">1</Publish>
     </UI>
   </Product>
 </Wix>
