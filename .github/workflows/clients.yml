@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: clients-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
@@ -23,7 +24,7 @@ jobs:
           - {runner: ubuntu-24.04, target: android, platform: android}
           - {runner: macos-15, target: 'pwa,ios-source', platform: mobile}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults:
       run:
         shell: bash
@@ -78,6 +79,64 @@ jobs:
           unzip -q build/clients/*/*-ios-xcode.zip -d "$project"
           bash "$project/archive.sh" --check
 
+      - name: Check Windows signing configuration
+        id: signing
+        if: matrix.platform == 'windows-amd64' && github.event_name == 'push' && github.ref == 'refs/heads/codex/release/desktop'
+        shell: pwsh
+        env:
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          ARTIFACT: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+        run: |
+          foreach ($key in 'ORGANIZATION','PROJECT','POLICY','ARTIFACT') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) {
+              throw "Missing SignPath $key configuration. See installer/signpath/README.md"
+            }
+          }
+          $version = (Get-Content -Raw frontend/package.json | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "ready=true" >> $env:GITHUB_OUTPUT
+      - name: Upload MSI for SignPath
+        id: unsigned
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-windows-${{ github.run_attempt }}
+          path: build/BearList-${{ steps.signing.outputs.version }}-windows-amd64.msi
+          if-no-files-found: error
+          retention-days: 1
+      - name: Request Windows signing and wait for manual approval
+        if: steps.signing.outputs.ready == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.signing.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: build/signpath-out
+      - name: Validate signed installer and refresh checksums
+        if: steps.signing.outputs.ready == 'true'
+        shell: pwsh
+        run: ./installer/signpath/finish.ps1
+      - name: Test unsigned installer rejection
+        if: matrix.platform == 'windows-amd64' && steps.signing.outputs.ready != 'true'
+        shell: pwsh
+        run: |
+          $msi = Get-Item build/BearList-*-windows-amd64.msi
+          try {
+            ./installer/verify-windows.ps1 -Signed -PackagePath $msi.FullName
+            throw 'Unsigned MSI accepted'
+          } catch {
+            if ($_.Exception.Message -notlike 'Missing or untrusted time-stamped signature * (NotSigned)') { throw }
+          }
       - name: Verify packaged files
         run: |
           dirs=(build/clients/*/)

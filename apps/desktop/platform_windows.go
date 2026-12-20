@@ -8,6 +8,7 @@ import (
 	winopts "github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"log"
 	"os"
 	"path/filepath"
@@ -20,6 +21,17 @@ var trayIcon []byte
 var user32 = windows.NewLazySystemDLL("user32.dll")
 
 const windowClass = "BearListDesktopWindow"
+
+// ManualTransfers reads the per-user choice made in the Windows installer.
+func (a *App) ManualTransfers() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\BearList\Installer`, registry.QUERY_VALUE)
+	if err != nil {
+		return err != registry.ErrNotExist
+	}
+	defer k.Close()
+	value, _, err := k.GetStringValue("ManualTransfers")
+	return value == "1" || (err != nil && err != registry.ErrNotExist)
+}
 
 func setupProcess() {
 	id, _ := windows.UTF16PtrFromString("BearList.Desktop")

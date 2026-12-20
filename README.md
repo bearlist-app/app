@@ -1,5 +1,11 @@
 # 小熊清单客户端
 
+[MIT License](LICENSE) · [Code signing policy](CODE_SIGNING.md) · [客户端隐私说明](PRIVACY.md) · [安装包下载](https://bearlist.tencent.enas.ltd/download)
+
+本仓库的客户端自有代码采用 MIT 许可，版权署名为 BearList contributors。可在保留许可和版权声明的前提下使用、修改和分发。第三方依赖、字体和其他单独标明许可的文件沿用原许可。此许可范围不包括独立仓库中的服务端、托管服务、会员权益或商标授权。
+
+Windows 安装包附带 LICENSE.txt、THIRD-PARTY-NOTICES.txt 与 PRIVACY.md。字体许可见 frontend/public，前端依赖版本见 frontend/package-lock.json，Go 依赖见 go.mod 与 go.sum。日历解析库 [ical.js](https://github.com/kewisch/ical.js) 使用 MPL-2.0，原始源码按锁文件中的版本获取。
+
 这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。服务地址由 installer/clients.json 预置，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
 
 ## 手机授权电脑登录
