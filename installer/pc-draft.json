@@ -1,25 +1,24 @@
 {
-  "run": 50594564518,
-  "commit": "bb64b658e4ab6eddd8ebd20275e4de293dad55dc",
+  "run": 50640750305,
+  "commit": "61abebd8f62090425658736061c4bf3f90ffc8f8",
   "signatures": {
     "windows-amd64": {
-      "Version": "2.2.1",
+      "Version": "2.2.3",
       "Platform": "windows-amd64",
-      "SHA256": "c6e322c37ad54b320d2795ef6a6240c7d0f980920ac9d902eb5dbfcdaa33cf4b",
-      "Signature": "6VcC0hqkgltbGxEMdakDLLfGsWXLi8tmKz2Pw8Td4wiXwPGIIiOtdNVsPBVPM0pPs/kQrh8SxudPyX17U3QMDA=="
+      "SHA256": "d9485502d41355e5efc769282ba51dc49843ac7f5d6d6e66e78ed2448fa6ba9c",
+      "Signature": "PJFrrSS7nv9D0/+e1L/jNqUY86FsSBTB4C3MnLBzpvkPGTQ+2q48hfqfJlKNFoGuPedioejVUmrqiYI/fdD0Dw=="
     },
     "darwin-arm64": {
-      "Version": "2.2.1",
+      "Version": "2.2.3",
       "Platform": "darwin-arm64",
-      "SHA256": "73edc5d3590fec49e8d825d17cc1f6e5d78ba7fc32574e967834a5a14c6b7d62",
-      "Signature": "uK7XnPNGfQnQ1mEVsu3c+Tcgvyc40BTNObnPPvglt54d41NnOdjBf/Ytxf7Hjgx7x1g8BgZnsBKLce1NrOnWBw=="
+      "SHA256": "a259f41159b0ab2df1640c0e740e207c4c9e3398bdb41795a275503fae52e874",
+      "Signature": "utriGM8XXg7gXDvhdp2Cchg6s4SoaPd8Y7OwUJWtrEJL9NZ0E/F5Nl1+DrRDbywAZ6rkIK2b50/lRS+0PhQCAA=="
     },
     "linux-amd64": {
-      "Version": "2.2.1",
+      "Version": "2.2.3",
       "Platform": "linux-amd64",
-      "SHA256": "5f1977e13a93294592cb47270418d3e17b6b15d98625878938dff3e2c9f74d08",
-      "Signature": "mYBSmYZFP4FGO5FG2gd5s9pqLnf9IX4Y6rDd2o8npS5N0RN/AVCqLVG/dvlnhzGDjHYMyH4mfhz5Su1MV6bIBw=="
+      "SHA256": "29722afbd71fb54a2a3eb49e13d61e6094511f8bc075ced60be130a63d23d865",
+      "Signature": "QSTOdQepYfsT64QqSMUX0eouL3nH1uosoV8KD3AWslMfjzCX45FYZQcIgOBYeaSK5YN0vv2+zmSjSuLS/zwrBg=="
     }
-  },
-  "resume": "aee068e59002bcbafdf31975b8842b9449620a2a099acd7931338aff09530c18"
+  }
 }

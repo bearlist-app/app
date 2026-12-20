@@ -1,0 +1,128 @@
+.loginCard form:has(.pairBox) {
+  padding-block: 26px;
+}
+.loginCard form:has(.pairBox) .loginBrand {
+  margin-bottom: 18px;
+}
+.loginCard form:has(.pairBox) h1 {
+  text-align: center;
+  font-size: 23px;
+  margin-bottom: 12px;
+}
+.loginCard .pairBox .loginQR {
+  display: block;
+  width: min(224px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  shape-rendering: crispEdges;
+  background: white;
+  box-shadow:
+    0 0 0 1px #dfe5f2,
+    0 6px 24px #1f397010;
+}
+.loginCard .pairBox strong {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.loginCard .pairBox small {
+  max-width: 282px;
+  text-wrap: balance;
+  font-size: 13px;
+}
+.loginCard .pairBox button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pairState {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-height: 280px;
+}
+.pairState > svg,
+.scanDialog .pairSymbol {
+  height: 54px;
+  width: 54px;
+  color: var(--blue);
+}
+.scanDialog {
+  position: fixed;
+  width: min(90vw, 380px);
+  max-height: 90dvh;
+  padding: 38px 24px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  margin: auto;
+  box-shadow: 0 14px 44px #13265226;
+}
+.scanDialog::backdrop {
+  background: #14234975;
+}
+.scanDialog h2 {
+  font-size: 21px;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.scanDialog p {
+  margin: 12px 0;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.scanDialog p strong {
+  color: var(--ink);
+}
+.scanDialog .pairDevice {
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 14px 8px;
+  font-weight: 600;
+}
+.scanDialog video {
+  display: block;
+  object-fit: cover;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 14px;
+  background: #15223a;
+}
+.scanDialog button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 550;
+  border-radius: 12px;
+  min-height: 46px;
+  width: 100%;
+}
+.scanDialog .pairAccept {
+  margin: 20px 0 6px;
+  background: var(--blue);
+  color: white;
+}
+.scanDialog .pairDismiss {
+  color: var(--sub);
+}
+.scanDialog .pairClose {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  color: var(--sub);
+}
+.scanDialog button:disabled {
+  opacity: 0.5;
+}
+@media (min-width: 761px) and (pointer: fine) {
+  .phone .head .phoneScanner {
+    display: none;
+  }
+}

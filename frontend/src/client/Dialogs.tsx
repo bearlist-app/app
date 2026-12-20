@@ -123,6 +123,7 @@ export function Settings({ widgets }: { widgets: React.ReactNode }) {
               同步方式
               <select
                 aria-label="同步方式"
+                disabled={state.manualOnly}
                 value={state.interval}
                 onChange={(e) => schedule(Number(e.target.value))}
               >
@@ -157,7 +158,7 @@ export function Settings({ widgets }: { widgets: React.ReactNode }) {
             </div>
             <small>
               {state.interval === 0
-                ? "仅在点击立即同步时传输个人清单。"
+                ? state.manualOnly ? "已在安装时选择仅手动同步和检查更新。" : "仅在点击立即同步时传输个人清单。"
                 : state.interval === -1
                   ? "登录、编辑、重连、返回窗口及每分钟自动同步。"
                   : "登录时同步一次，随后按所选间隔同步。"}
