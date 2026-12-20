@@ -1,18 +1,20 @@
 # 小熊清单客户端
 
+这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。各端打包时统一使用 `BEAR_PUBLIC_URL` 连接 Cloud，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
+
 [MIT License](LICENSE) · [Code signing policy](CODE_SIGNING.md) · [客户端隐私说明](PRIVACY.md) · [安装包下载](https://bearlist.tencent.enas.ltd/download)
 
 本仓库的客户端自有代码采用 MIT 许可，版权署名为 BearList contributors。可在保留许可和版权声明的前提下使用、修改和分发。第三方依赖、字体和其他单独标明许可的文件沿用原许可。此许可范围不包括独立仓库中的服务端、托管服务、会员权益或商标授权。
 
 Windows 安装包附带 LICENSE.txt、THIRD-PARTY-NOTICES.txt 与 PRIVACY.md。字体许可见 frontend/public，前端依赖版本见 frontend/package-lock.json，Go 依赖见 go.mod 与 go.sum。日历解析库 [ical.js](https://github.com/kewisch/ical.js) 使用 MPL-2.0，原始源码按锁文件中的版本获取。
 
-这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。服务地址由 installer/clients.json 预置，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
-
 ## 手机授权电脑登录
 
 电脑选择「扫码登录」，在已登录的手机端点击右上角「扫一扫」或「更多 → 扫一扫」。扫描后核对账号和设备，在手机上确认或取消。确认后电脑自动登录。二维码三分钟内有效，刷新后旧码失效。仅扫描自己电脑显示的登录二维码。相机画面只在手机本地识别。
 
 ## 构建与测试
+
+正式构建从客户端仓库的 GitHub Actions Secret `BEAR_PUBLIC_URL` 注入 Cloud 的 HTTPS 根地址。缺失时终止打包。PR 仅用不可解析的测试域名验证打包，不上传产物。手动构建时在当前进程设置同名环境变量，不再读取配置文件中的服务地址或接受 `--server` 覆盖。地址会写入构建产物，不能包含登录凭据。更换地址后需重新构建客户端。
 
 使用 Go 版本见 go.mod，Node.js 24，依赖镜像见 tools/mirrors.sh 或 tools/mirrors.ps1。Windows 需 PowerShell 7 和 WiX 3，Linux 需 GTK 3、WebKitGTK 4.1 与托盘依赖，macOS 和 iOS 需 Xcode。Android 需 JDK 与 Android SDK。按当前平台选择目标。
 

@@ -63,23 +63,25 @@ jobs:
           $bin = Join-Path $env:WIX 'bin'
           if (!(Test-Path "$bin\light.exe")) { throw 'Missing WiX 3' }
           "BEAR_WIX=$bin" >> $env:GITHUB_ENV
-      - name: Check configured Cloud service
+      - name: Verify production Cloud health and web login via BEAR_PUBLIC_URL
         if: github.event_name != 'pull_request' && matrix.platform == 'windows-amd64'
         env:
           BEAR_PUBLIC_URL: ${{ secrets.BEAR_PUBLIC_URL }}
+        run: node installer/clients.mjs --targets desktop --check --check-online
+      - name: Compile and test without credentials
         run: |
-          test -n "$BEAR_PUBLIC_URL" || { echo "Missing BEAR_PUBLIC_URL"; exit 1; }
-          node installer/clients.mjs --targets desktop --check --check-online
-      - name: Compile, test and package
-        env:
-          BEAR_PUBLIC_URL: ${{ github.event_name != 'pull_request' && secrets.BEAR_PUBLIC_URL || '' }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            test -n "$BEAR_PUBLIC_URL" || { echo "Missing BEAR_PUBLIC_URL"; exit 1; }
-          fi
           source tools/mirrors.sh
           (cd frontend && npm ci && npm run build:client)
           if [[ $TARGET == desktop ]]; then go test -tags clientrelease,webkit2_41 ./...; fi
+      - name: Package clients with the configured Cloud address
+        env:
+          BEAR_PUBLIC_URL: ${{ github.event_name != 'pull_request' && secrets.BEAR_PUBLIC_URL || '' }}
+        run: |
+          source tools/mirrors.sh
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            export BEAR_PUBLIC_URL="https://pr-${GITHUB_RUN_ID}.invalid"
+          fi
+          test -n "$BEAR_PUBLIC_URL" || { echo "::error::Missing BEAR_PUBLIC_URL"; exit 1; }
           if [[ "$TARGET" != android ]]; then
             node installer/clients.mjs --reuse-web --targets "$TARGET"
           elif [[ "$RELEASE" != true ]]; then
@@ -169,6 +171,7 @@ jobs:
             *) exit 1 ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name != 'pull_request'
         with:
           name: client-${{ matrix.platform }}
           path: ./build/clients/
