@@ -119,14 +119,21 @@ async function test() {
         "online navigation reused old HTML",
       );
     }
-    await edit.waitForFunction(
-      async (name) =>
-        !(await caches.keys()).includes(name) &&
-        (await caches.match("/assets/upgrade.js")) &&
-        navigator.serviceWorker.controller.state === "activated",
-      previous,
-      { timeout: 12000 },
-    );
+    // Both workers can be present briefly. Poll the resolved state, not a
+    // Promise or the old controller's "activated" flag alone.
+    const upgraded = () =>
+      edit.evaluate(async (name) => {
+        const keys = await caches.keys();
+        return (
+          !keys.includes(name) &&
+          !!(await caches.match("/assets/upgrade.js")) &&
+          navigator.serviceWorker.controller?.state === "activated"
+        );
+      }, previous);
+    const deadline = Date.now() + 15000;
+    while (!(await upgraded()) && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    assert(await upgraded(), "new offline cache did not take over");
     if (!process.env.BEAR_PREVIOUS_DIST)
       await idle.waitForFunction(() => document.title.startsWith("v2 "), null, {
         timeout: 8000,
