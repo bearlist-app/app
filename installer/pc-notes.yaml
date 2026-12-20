@@ -1,10 +1,10 @@
 windows-amd64: &desktop
   version: 2.2.1
-  title: 桌面端同步和更新
+  title: Windows 单实例唤醒与更新
   changes:
+    - 优化重复启动时的窗口唤醒，已有实例仍在启动时也能收到唤醒请求。
     - 优化多端同步，日常同步只传输变更记录。
-    - 支持从官网检查更新并校验安装包签名。
-    - 修复安装包归档目录被短暂占用时打包失败的问题。
+    - 支持从官网检查 Windows x64 更新并校验 MSI 安装包的更新签名。
   features:
     - 任务清单、子任务、优先级与重复提醒
     - 日历、看板、四象限与时间线
@@ -14,7 +14,17 @@ windows-amd64: &desktop
   compatibility: Windows x64，安装前请备份本地数据。部分功能需要会员权限。
 darwin-arm64:
   <<: *desktop
+  title: macOS 桌面小组件与更新
+  changes:
+    - 优化桌面小组件在多个桌面空间中的显示，切换应用时小组件保留在桌面层。
+    - 关闭主窗口后可从菜单栏返回，使用 Command + Q 退出应用。
+    - 支持从官网检查 Apple 芯片版更新并校验 PKG 安装包的更新签名。
   compatibility: 适用于 Apple 芯片的 Mac，macOS 13 及以上。此包尚未经过 Apple 公证。
 linux-amd64:
   <<: *desktop
-  compatibility: 适用于 x86_64 的 Debian 或 Ubuntu 系统，需 GTK 3、WebKitGTK 4.1 和托盘支持。
+  title: Linux 桌面环境适配与更新
+  changes:
+    - 优化桌面小组件在 X11 与支持图层管理的 Wayland 环境中的显示。
+    - 优化多端同步，日常同步只传输变更记录。
+    - 支持从官网检查 Linux x64 更新并校验 DEB 安装包的更新签名。
+  compatibility: 适用于 x86_64 的 Debian 或 Ubuntu 系统，需 GTK 3、WebKitGTK 4.1 和托盘支持。Wayland 小组件还需桌面环境支持 layer-shell。

@@ -14,7 +14,7 @@ jobs:
   draft:
     if: github.repository == 'bearlist-app/app' && github.ref == 'refs/heads/codex/release/pc-drafts'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bearlist-app/website
-          ref: d995cf687eb884d71a0d8c7a2ef560f3d51cc9c1
+          ref: 05d5169200672fdae1f1fe55f75fff54ef183b59
           path: website-cli
           persist-credentials: false
       - name: Build CLI with mirror configuration
