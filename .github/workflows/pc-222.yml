@@ -1,0 +1,74 @@
+name: 官网发布 PC 三端 2.2.2
+on:
+  push:
+    branches: [codex/release/pc-222]
+    paths: ['installer/pc-draft.json', '.github/workflows/pc-222.yml']
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: website-pc-draft
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'bearlist-app/app' && github.ref == 'refs/heads/codex/release/pc-222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B installer/pc_release_test.py
+      - name: Checkout the reviewed website CLI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bearlist-app/website
+          ref: 4c46c5c7758d83099bc15a3c1b7540e5548b2729
+          path: website-cli
+          persist-credentials: false
+      - name: Build CLI with mirror configuration
+        working-directory: website-cli
+        run: |
+          source tools/mirrors.sh
+          export GOTOOLCHAIN="go$(awk '/^go / {print $2;exit}' go.mod)"
+          go test ./cmd/bearlist ./internal/pub
+          go build -trimpath -o "$RUNNER_TEMP/bearlist" ./cmd/bearlist
+      - name: Verify all three original desktop archives and update signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B installer/pc_release.py verify --out "$RUNNER_TEMP/pc" --cli "$RUNNER_TEMP/bearlist"
+          (cd "$RUNNER_TEMP/pc" && sha256sum -c SHA256SUMS.txt)
+          cd "$RUNNER_TEMP/pc"
+          "$RUNNER_TEMP/bearlist" release publish --manifest clients.json --notes notes.yaml --target windows-amd64,darwin-arm64,linux-amd64 --dry-run
+      - name: Publish 2.2.2 via website CLI and verify status
+        env:
+          BEAR_RELEASE_URL: https://bearlist.tencent.enas.ltd/api/releases
+          BEAR_RELEASE_TOKEN: ${{ secrets.BEAR_CLI_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$BEAR_RELEASE_TOKEN" || { echo "Missing BEAR_CLI_KEY"; exit 1; }
+          cd "$RUNNER_TEMP/pc"
+          cli="$RUNNER_TEMP/bearlist"
+          args=(release publish --manifest clients.json --notes notes.yaml --target windows-amd64,darwin-arm64,linux-amd64)
+          if ! "$cli" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/result"; then
+            grep -qF '令牌只能提交草稿' "$RUNNER_TEMP/result" || exit 1
+            task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
+            [[ "$task" =~ ^[a-f0-9]{64}$ ]]
+            "$cli" "${args[@]}" --draft --resume "$task"
+          fi
+          task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
+          [[ "$task" =~ ^[a-f0-9]{64}$ ]]
+          state=$("$cli" release status "$task")
+          echo "$state"
+          if [[ "$state" == "$task draft "* ]]; then
+            echo "::error::官网已接收 Windows、macOS 和 Linux 2.2.2 草稿，需后台确认发布。"
+            exit 1
+          fi
+          [[ "$state" == "$task published "* ]]
+          for platform in windows-amd64 darwin-arm64 linux-amd64; do
+            curl --fail --silent --show-error --retry 3 "https://bearlist.tencent.enas.ltd/updates/$platform.json" > current.json
+            jq -e --slurpfile signed "$platform.json" '. == $signed[0]' current.json
+          done
+          echo '官网已发布 Windows x64、macOS arm64 和 Linux x64 2.2.2，更新清单通过核验。' >> "$GITHUB_STEP_SUMMARY"

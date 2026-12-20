@@ -1,0 +1,22 @@
+windows-amd64: &desktop
+  version: 2.2.2
+  title: Windows 扫码登录优化
+  changes:
+    - 修复登录二维码显示过小的问题，二维码放大至 224 × 224 像素。
+    - 移除旧版确认码提示。使用已登录的小熊清单手机端扫一扫，在手机上确认登录。
+    - 优化扫码登录指引，与网页版保持一致。二维码 3 分钟内有效，过期后可刷新。
+  features:
+    - 账号登录、手机扫码登录、多端同步与团队协作
+    - 任务清单、子任务、优先级与重复提醒
+    - 日历、看板、四象限与时间线
+    - 习惯打卡、纪念日与桌面小组件
+    - 主题切换、数据统计与更新检查
+  compatibility: 适用于 Windows x64。请先退出客户端再安装。此 MSI 尚未取得 Windows 代码签名，系统可能提示发布者未知。
+darwin-arm64:
+  <<: *desktop
+  title: macOS 扫码登录优化
+  compatibility: 适用于 Apple 芯片的 Mac，需 macOS 13 或更高版本。此安装包尚未经过 Apple 公证。
+linux-amd64:
+  <<: *desktop
+  title: Linux 扫码登录优化
+  compatibility: 适用于 x86_64 的 Debian 或 Ubuntu，需 GTK 3、WebKitGTK 4.1 和托盘支持。Wayland 小组件还需桌面环境支持 layer-shell。

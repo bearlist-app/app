@@ -1,0 +1,24 @@
+{
+  "run": 50628854543,
+  "commit": "f75c9a5a7e037c41a27395457985ef96464339f5",
+  "signatures": {
+    "windows-amd64": {
+      "Version": "2.2.2",
+      "Platform": "windows-amd64",
+      "SHA256": "dc8c1c8a713a2c01a3ab98a194418c92ba52fb1b9a95b3343989314383783a6c",
+      "Signature": "vxof0amlJnebOm+FDKNzPOXQuqWB0RDaHCly6JaqCsiGT0RbvXT4n+Jd+jMuYz636+XKXhsz7l1JVmj+3TC4Aw=="
+    },
+    "darwin-arm64": {
+      "Version": "2.2.2",
+      "Platform": "darwin-arm64",
+      "SHA256": "7226fb87c5f640ef89e974411905a9d8fb6efe99b3867a49274438c96abbcd4f",
+      "Signature": "Yr5KgDCGcEcpdtkMpjKnDMcIRTlqGTzd5olwBFVrHJ/GCITAULDLEEf9Q0YnEKLT4KNQByIwxQcbouhCBOy6BA=="
+    },
+    "linux-amd64": {
+      "Version": "2.2.2",
+      "Platform": "linux-amd64",
+      "SHA256": "8557706dae9e151c9a8a6adddb564242270c31f069d3ef268a0e03df41d0a042",
+      "Signature": "uxodlK8KuUu5rRcnyTqeP9GJSsNcWKA3qA8FJYGIN6Qbw/8cHyE4nL1y3hAq3BX+3lN6HoX7vO5oYbVP7P/9Cg=="
+    }
+  }
+}
