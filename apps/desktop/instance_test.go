@@ -46,6 +46,26 @@ func TestSingleInstance(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Error("missing activation")
 	}
+	// The listener must survive an idle period after the initial burst.
+	if len(owners) == 1 {
+		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-wake:
+		default:
+		}
+		release, err := acquireInstance(dir, id, notify)
+		if err != nil || release != nil {
+			t.Errorf("second launch after idle: %v", err)
+			if release != nil {
+				release()
+			}
+		}
+		select {
+		case <-wake:
+		case <-time.After(3 * time.Second):
+			t.Error("missing activation after idle")
+		}
+	}
 	for _, release := range owners {
 		release()
 	}

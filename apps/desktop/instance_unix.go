@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // All launches open the same FIFO before competing for the lock, so even a
@@ -42,20 +44,46 @@ func acquireInstance(dir, id string, wake func()) (func(), error) {
 		_, err = pipe.Write([]byte{1})
 		return nil, err
 	}
+	// A nonblocking named pipe is not always registered with Go's runtime
+	// poller on macOS. Wait explicitly and wake poll on shutdown, even if
+	// nobody ever tries to start a second instance.
+	stopRead, stopWrite, err := os.Pipe()
+	if err != nil {
+		pipe.Close()
+		lock.Close()
+		return nil, err
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		fds := []unix.PollFd{
+			{Fd: int32(pipe.Fd()), Events: unix.POLLIN},
+			{Fd: int32(stopRead.Fd()), Events: unix.POLLIN},
+		}
 		var buf [256]byte
 		for {
-			if _, err := pipe.Read(buf[:]); err != nil {
+			_, err := unix.Poll(fds, -1)
+			if err == unix.EINTR {
+				continue
+			}
+			if err != nil || fds[1].Revents != 0 || fds[0].Revents&unix.POLLIN == 0 {
+				return
+			}
+			n, err := unix.Read(int(fds[0].Fd), buf[:])
+			if err == unix.EINTR || err == unix.EAGAIN {
+				continue
+			}
+			if err != nil || n == 0 {
 				return
 			}
 			wake()
 		}
 	}()
 	return func() {
-		pipe.Close()
+		stopWrite.Close()
 		<-done
+		stopRead.Close()
+		pipe.Close()
 		lock.Close()
 	}, nil
 }
