@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -100,4 +101,22 @@ export function compileUI() {
   }
   if (fs.existsSync(path.join(web, "admin")))
     throw Error("客户端目录含有管理台资源");
+}
+
+// Windows scanners can briefly hold a newly written archive open.
+// Keep publication atomic and never fall back to copying a partial directory.
+export async function publishDirectory(from, to, rename = fs.promises.rename) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rename(from, to);
+    } catch (error) {
+      if (
+        attempt >= 6 ||
+        !["EPERM", "EBUSY", "EACCES"].includes(error.code) ||
+        fs.existsSync(to)
+      )
+        throw error;
+      await sleep(50 * 2 ** attempt);
+    }
+  }
 }

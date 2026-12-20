@@ -21,7 +21,7 @@ jobs:
           - {runner: ubuntu-24.04, target: desktop, platform: linux-amd64}
           - {runner: macos-15, target: desktop, platform: darwin-arm64}
           - {runner: ubuntu-24.04, target: android, platform: android}
-          - {runner: ubuntu-24.04, target: 'pwa,ios-source', platform: mobile}
+          - {runner: macos-15, target: 'pwa,ios-source', platform: mobile}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
@@ -71,7 +71,31 @@ jobs:
           elif [[ "$RELEASE" != true ]]; then
             node installer/clients.mjs --reuse-web --targets android --init-android
           fi
+      - name: Compile the exported iOS project for arm64
+        if: matrix.platform == 'mobile'
+        run: |
+          project=$(mktemp -d)
+          unzip -q build/clients/*/*-ios-xcode.zip -d "$project"
+          bash "$project/archive.sh" --check
 
+      - name: Verify packaged files
+        run: |
+          dirs=(build/clients/*/)
+          test "${#dirs[@]}" = 1
+          cd "${dirs[0]}"
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c SHA256SUMS.txt
+          else
+            shasum -a 256 -c SHA256SUMS.txt
+          fi
+          case "$PLATFORM" in
+            windows-amd64) test -s *-windows-amd64.msi ;;
+            linux-amd64) test -s *-linux-amd64.deb ;;
+            darwin-arm64) test -s *-macos-arm64.pkg ;;
+            android) test -s *.apk ;;
+            mobile) test -s *-mobile-pwa.zip; test -s *-ios-xcode.zip ;;
+            *) exit 1 ;;
+          esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: client-${{ matrix.platform }}

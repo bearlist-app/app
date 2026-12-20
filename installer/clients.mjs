@@ -8,6 +8,7 @@ import {
   hash,
   config,
   compileUI,
+  publishDirectory,
   win,
 } from "./client/lib.mjs";
 import { android } from "./client/android.mjs";
@@ -138,7 +139,7 @@ async function release() {
       folder,
       cfg.version + "-" + process.platform + "-" + Date.now(),
     );
-    fs.renameSync(out, dest);
+    await publishDirectory(out, dest);
     console.log("客户端发布包已生成", dest);
   } finally {
     fs.rmdirSync(lock);
