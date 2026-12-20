@@ -2,6 +2,10 @@
 
 这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。服务地址由 installer/clients.json 预置，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
 
+## 手机授权电脑登录
+
+电脑选择「扫码登录」，在已登录的手机端点击右上角「扫一扫」或「更多 → 扫一扫」。扫描后核对账号和设备，在手机上确认或取消。确认后电脑自动登录。二维码三分钟内有效，刷新后旧码失效。仅扫描自己电脑显示的登录二维码。相机画面只在手机本地识别。
+
 ## 构建与测试
 
 使用 Go 版本见 go.mod，Node.js 24，依赖镜像见 tools/mirrors.sh 或 tools/mirrors.ps1。Windows 需 PowerShell 7 和 WiX 3，Linux 需 GTK 3、WebKitGTK 4.1 与托盘依赖，macOS 和 iOS 需 Xcode。Android 需 JDK 与 Android SDK。按当前平台选择目标。

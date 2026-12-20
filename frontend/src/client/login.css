@@ -393,11 +393,6 @@
   line-height: 1.7;
   margin: auto;
 }
-.pairBox b {
-  font-size: 28px;
-  color: var(--blue);
-  letter-spacing: 0.16em;
-}
 .pairBox > svg {
   border-radius: 14px;
   box-shadow: 0 3px 16px #20376d18;

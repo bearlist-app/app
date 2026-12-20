@@ -12,6 +12,7 @@ import {
   Hash,
   Inbox,
   Menu,
+  ScanLine,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -22,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { modKey, dateKey, pretty, shift, type Item } from "./model";
-import { init, get, subscribe, sync, save, api } from "./store";
+import { init, get, subscribe, sync, save, api, requestAccount } from "./store";
 import { Group, Empty, Quick } from "./Views";
 import { Editor, Pick } from "./Editor";
 import { Dialog, ListForm, Settings } from "./Dialogs";
@@ -61,6 +62,7 @@ import "./themes.css";
 import "./desktop.css";
 
 import { Login } from "./Login";
+import { PhonePairing, readPairLink } from "./Pairing";
 import { mobile } from "../mobile/mobile";
 import "../mobile/mobile.css";
 import { checkFontWeights } from "./fontSupport";
@@ -97,6 +99,23 @@ const nav = [
   ["trash", "垃圾桶", Trash2, "#8793a7"],
 ] as const;
 function App() {
+  const [scan, setScan] = useState<string | null>(null);
+  const [scanEnabled, enableScan] = useState(false);
+  useEffect(() => {
+    if (!mobile) return;
+    const receive = () => {
+      const id = readPairLink(location.href);
+      if (!id) return;
+      history.replaceState(null, "", "/app");
+      setScan((current) => current ?? id);
+    };
+    receive();
+    window.addEventListener("hashchange", receive);
+    void requestAccount("", "auth/options")
+      .then((opt) => enableScan(!!opt.qr))
+      .catch(() => {});
+    return () => window.removeEventListener("hashchange", receive);
+  }, []);
   const s = useSyncExternalStore(subscribe, get);
   const [widget, mini] = useState("");
   const [notice, notify] = useState("");
@@ -303,6 +322,9 @@ function App() {
     <div
       className={"app " + (menu ? "menu " : "") + (selected ? "detail" : "")}
     >
+      {mobile && scan !== null && (
+        <PhonePairing initial={scan} close={() => setScan(null)} />
+      )}
       {menu && <div className="veil" onClick={() => setMenu(false)} />}
       <nav>
         <div className="brand">
@@ -436,6 +458,16 @@ function App() {
           <h1>{title}</h1>
           {page === "today" && <span>{pretty(today)}</span>}
           <div className="grow" />
+          {mobile && scanEnabled && (
+            <button
+              className="icon phoneScanner"
+              title="扫一扫"
+              aria-label="扫一扫"
+              onClick={() => setScan("")}
+            >
+              <ScanLine />
+            </button>
+          )}
           {!special && (
             <Pick
               value={sort}
@@ -629,6 +661,17 @@ function App() {
             <>
               <h2>全部功能</h2>
               <div className="toolsGrid">
+                {mobile && scanEnabled && (
+                  <button
+                    onClick={() => {
+                      show("");
+                      setScan("");
+                    }}
+                  >
+                    <ScanLine />
+                    扫一扫
+                  </button>
+                )}
                 {mobile && (
                   <button onClick={() => show("settings")}>
                     <Settings2 />
