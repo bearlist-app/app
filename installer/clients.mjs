@@ -60,12 +60,13 @@ async function release() {
         signal: AbortSignal.timeout(12000),
       });
       if (
-        !r.ok ||
+        r.status !== 200 ||
         (route === "/healthz"
-          ? r.headers.get("x-bear-service") !== "cloud"
+          ? r.headers.get("x-bear-service") !== "cloud" || (await r.text()).trim() !== "ok"
           : !(await r.text()).includes("小熊清单"))
       )
         throw Error("无法验证服务 " + route);
+      console.log("Cloud", route, r.status, "OK");
     }
   }
   if (args.check) return;

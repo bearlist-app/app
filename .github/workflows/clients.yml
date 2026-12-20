@@ -61,6 +61,11 @@ jobs:
           $bin = Join-Path $env:WIX 'bin'
           if (!(Test-Path "$bin\light.exe")) { throw 'Missing WiX 3' }
           "BEAR_WIX=$bin" >> $env:GITHUB_ENV
+      - name: Verify production Cloud health and web login via BEAR_PUBLIC_URL
+        if: github.event_name != 'pull_request' && matrix.platform == 'windows-amd64'
+        env:
+          BEAR_PUBLIC_URL: ${{ secrets.BEAR_PUBLIC_URL }}
+        run: node installer/clients.mjs --targets desktop --check --check-online
       - name: Compile and test without credentials
         run: |
           source tools/mirrors.sh
