@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
-import { config, origin, root, read } from "./lib.mjs";
+import { config, origin, root, read, publishDirectory } from "./lib.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -61,4 +61,19 @@ test("安装程序及手机端均由统一地址驱动", () => {
     /return releaseCloudURL/,
   );
   assert(!fs.existsSync(path.join(root, "frontend/dist-client/admin")));
+});
+
+test("归档目录被短暂占用时重试，其他错误立即返回", async () => {
+  let calls = 0;
+  const dest = path.join(root, "build", "retry-test-" + process.pid);
+  await publishDirectory("staging", dest, async () => {
+    if (++calls === 1) throw Object.assign(Error("busy"), { code: "EPERM" });
+  });
+  assert.equal(calls, 2);
+  const stop = Object.assign(Error("full"), { code: "ENOSPC" });
+  await assert.rejects(publishDirectory("staging", dest, async () => {
+    calls++;
+    throw stop;
+  }), stop);
+  assert.equal(calls, 3);
 });

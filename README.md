@@ -14,3 +14,9 @@ node installer/clients.mjs --targets desktop,pwa,ios-source
 桌面入口在 apps/desktop，移动端原生工程在 apps/android 与 apps/ios，界面在 frontend/src，增量同步在 frontend/src/client/delta.ts。首次同步获取快照，随后只发送变更记录，版本失效后重新合并。清单和附件请勿提交至仓库。
 
 GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。公开工作流不持有发布凭据。下载与更新请使用经签名和审核的官网发布包。
+
+## 开发流程
+
+从最新的 main 创建短期分支，使用 `codex/feat/功能名` 或 `codex/fix/修复名`。采用中文约定式提交，在拉取请求中说明变更、验证结果和发布影响。通过检查后合并，打包分支 `codex/release/desktop` 只同步已验证的提交。不要直接在主分支开发。
+
+打包会核对各平台文件及 SHA-256 摘要。macOS 构建机解压交付的 Xcode 工程，使用 iOS 设备 SDK 编译 arm64 应用。此检查不需要证书。IPA 导出另需 Apple 团队、证书与描述文件。
