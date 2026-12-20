@@ -1,4 +1,4 @@
-name: Community client
+name: 小熊清单客户端
 on:
   pull_request:
   push:
@@ -31,7 +31,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       PLATFORM: ${{ matrix.platform }}
-      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+      RELEASE: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -41,7 +41,7 @@ jobs:
       - name: Validate release inputs
         run: |
           source tools/mirrors.sh
-          node --test installer/client/release.test.mjs
+          node --test installer/client/release.test.mjs tests/delta.mjs
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           if [[ "$TARGET" == desktop ]]; then test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"; fi
@@ -71,19 +71,6 @@ jobs:
           elif [[ "$RELEASE" != true ]]; then
             node installer/clients.mjs --reuse-web --targets android --init-android
           fi
-      - name: Sign Android release
-        if: matrix.target == 'android' && env.RELEASE == 'true'
-        env:
-          P12: ${{ secrets.ANDROID_P12_BASE64 }}
-          BEAR_ANDROID_PASSWORD: ${{ secrets.ANDROID_PASSWORD }}
-          BEAR_ANDROID_ALIAS: ${{ vars.ANDROID_ALIAS }}
-        run: |
-          umask 077
-          export BEAR_ANDROID_STORE="$RUNNER_TEMP/client.p12"
-          trap 'rm -f "$BEAR_ANDROID_STORE"' EXIT
-          printf %s "${P12:?}" | base64 -d > "$BEAR_ANDROID_STORE"
-          unset P12
-          node installer/clients.mjs --reuse-web --targets android
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -91,73 +78,3 @@ jobs:
           path: ./build/clients/
           if-no-files-found: error
           retention-days: 10
-  ios:
-    if: github.repository == 'bearlist-app/app' && !github.event.repository.private && vars.BEAR_IOS_TEAM != '' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
-    runs-on: macos-15
-    environment: ios-signing
-    defaults:
-      run:
-        shell: bash
-        working-directory: .
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - run: bash tools/ci-toolchain.sh
-      - name: Provision and export IPA
-        env:
-          BEAR_IOS_TEAM: ${{ vars.BEAR_IOS_TEAM }}
-          BEAR_IOS_EXPORT: ${{ vars.BEAR_IOS_EXPORT }}
-          CERT: ${{ secrets.IOS_P12_BASE64 }}
-          PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
-        run: |
-          umask 077
-          tmp=$(mktemp -d)
-          keychain="$tmp/build.keychain-db"
-          pin=$(openssl rand -hex 20)
-          trap 'security delete-keychain "$keychain" || true; rm -f "$tmp/distribution.p12" "$tmp/app.mobileprovision"' EXIT
-          printf %s "${CERT:?}" | base64 -D > "$tmp/distribution.p12"
-          printf %s "${PROFILE:?}" | base64 -D > "$tmp/app.mobileprovision"
-          security create-keychain -p "$pin" "$keychain"
-          security unlock-keychain -p "$pin" "$keychain"
-          security import "$tmp/distribution.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$pin" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain"
-          security cms -D -i "$tmp/app.mobileprovision" > "$tmp/profile.plist"
-          uuid=$(plutil -extract UUID raw "$tmp/profile.plist")
-          BEAR_IOS_PROFILE_NAME=$(plutil -extract Name raw "$tmp/profile.plist")
-          export BEAR_IOS_PROFILE_NAME
-          dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          mkdir -p "$dir"
-          cp "$tmp/app.mobileprovision" "$dir/$uuid.mobileprovision"
-          unset CERT PASSWORD PROFILE
-          node installer/clients.mjs --targets ios
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: signed-ios
-          path: ./build/clients/**/*.ipa
-          if-no-files-found: error
-          retention-days: 7
-  release:
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: client-*
-          path: artifacts
-      - name: Publish community packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir release
-          find artifacts -type f \( -name '*.msi' -o -name '*.deb' -o -name '*.pkg' -o -name '*.apk' -o -name '*.zip' \) -exec cp {} release/ \;
-          cd release
-          test "$(ls | wc -l)" = 6
-          sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "小熊清单社区版 $GITHUB_REF_NAME" --generate-notes ./*

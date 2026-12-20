@@ -15,20 +15,20 @@ case "$os" in
     trap 'rm -rf -- "$stage"' EXIT
     chmod 0755 "$stage"
     mkdir -p "$stage/DEBIAN" "$stage/usr/share/applications"
-    install -Dm755 "$src/bearlist" "$stage/usr/bin/bearlist-community"
-    install -Dm644 "$src/bearlist.png" "$stage/usr/share/pixmaps/bearlist-community.png"
-    cat > "$stage/usr/share/applications/bearlist-community.desktop" <<'DESKTOP'
+    install -Dm755 "$src/bearlist" "$stage/usr/bin/bearlist"
+    install -Dm644 "$src/bearlist.png" "$stage/usr/share/pixmaps/bearlist.png"
+    cat > "$stage/usr/share/applications/bearlist.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=BearList
-Name[zh_CN]=小熊清单社区版
+Name[zh_CN]=小熊清单
 Type=Application
-Exec=/usr/bin/bearlist-community
-Icon=bearlist-community
+Exec=/usr/bin/bearlist
+Icon=bearlist
 Terminal=false
 Categories=Office;ProjectManagement;
 DESKTOP
     cat > "$stage/DEBIAN/control" <<CONTROL
-Package: bearlist-community
+Package: bearlist
 Version: $version
 Architecture: $arch
 Maintainer: BearList
@@ -46,9 +46,9 @@ CONTROL
     ;;
   darwin)
     out="build/BearList-$version-macos-$arch.pkg"
-    app="$src/小熊清单社区版.app"
+    app="$src/小熊清单.app"
     codesign --verify --strict "$app"
-    pkgbuild --component "$app" --install-location /Applications --identifier org.bearlist.desktop.community --version "$version" "$out"
+    pkgbuild --component "$app" --install-location /Applications --identifier org.bearlist.desktop --version "$version" "$out"
     pkgutil --payload-files "$out"
     (cd build && shasum -a 256 "$(basename "$out")") > "$out.sha256"
     ;;

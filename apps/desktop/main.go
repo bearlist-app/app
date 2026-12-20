@@ -27,6 +27,7 @@ var localFile sync.Mutex
 type App struct {
 	dir     string
 	auth    *loginSession
+	updates updater
 }
 type config struct{ URL, User, Password string }
 
@@ -136,7 +137,7 @@ func (a *App) Sync(raw string) (string, error) {
 	return string(b), e
 }
 
-var instanceID = "b865bf52-489a-47db-923f-f21d6d82a7b6"
+var instanceID = "87972c14-cc60-41de-b54b-18c5600c3b56"
 
 func main() {
 	setupProcess()
@@ -153,7 +154,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	app := &App{dir: filepath.Join(dir, "BearListCommunity"), auth: &loginSession{}}
+	app := &App{dir: filepath.Join(dir, "BearList"), auth: &loginSession{}}
 	wake := make(chan struct{}, 1)
 	requestRestore := func() {
 		select {
@@ -170,13 +171,13 @@ func main() {
 	}
 	defer release()
 	opts := &options.App{
-		Title: "小熊清单社区版", Width: 1280, Height: 840, MinWidth: 820, MinHeight: 560,
+		Title: "小熊清单", Width: 1280, Height: 840, MinWidth: 820, MinHeight: 560,
 		AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{app},
 		OnStartup:     func(c context.Context) { desktopCtx = c; go runTray(c) },
 		OnBeforeClose: closeToTray,
 		OnShutdown:    func(c context.Context) { stopWidget(); stopTray(c) },
 		OnDomReady: func(c context.Context) {
-			decorate(c, "小熊清单社区版")
+			decorate(c, "小熊清单")
 
 			go func() {
 				for {

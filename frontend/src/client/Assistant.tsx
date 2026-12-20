@@ -1,0 +1,641 @@
+import { TimeField } from "./TimeField";
+import { useEffect, useRef, useState } from "react";
+import {
+  AudioLines,
+  FileAudio,
+  FileText,
+  Mic,
+  Plus,
+  Send,
+  Settings2,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
+import { dateKey, day, labels, make, type Item } from "./model";
+import { isTeam, parseQuick, repeatNames } from "./rules";
+import { get, save } from "./store";
+import "./assistant.css";
+
+type Bridge = {
+  AISettings(): Promise<string[]>;
+  SetAI(url: string, chat: string, audio: string, key: string): Promise<void>;
+  AskAI(url: string, mode: string, text: string): Promise<string>;
+  TranscribeAI(url: string, ext: string, data: string): Promise<string>;
+};
+const ai = (window as Window & { go?: { main: { App: Bridge } } }).go?.main.App;
+const modes = [
+  [
+    "plan",
+    "AI 助手",
+    Sparkles,
+    "帮我把准备下周的产品评审拆成几项任务，安排在三个工作日内。",
+  ],
+  [
+    "tasks",
+    "语音添加",
+    Mic,
+    "录音或输入待办事项。例如，明天下午 3 点提交报价。",
+  ],
+  [
+    "summary",
+    "录音总结",
+    AudioLines,
+    "录制讨论、导入音频或粘贴文字，提取结论与待办事项。",
+  ],
+] as const;
+const limit = 20 * 1024 * 1024;
+
+function decodeReply(raw: string): { answer: string; tasks: Item[] } {
+  const tasks: Item[] = [];
+  try {
+    const data = JSON.parse(
+      raw
+        .trim()
+        .replace(/^\x60{3}(?:json)?/i, "")
+        .replace(/\x60{3}$/, ""),
+    );
+    if (Array.isArray(data?.tasks)) {
+      for (const v of data.tasks.slice(0, 50)) {
+        if (typeof v?.title !== "string" || !v.title.trim()) continue;
+        const date =
+          typeof v.date === "string" &&
+          /^\d{4}-\d\d-\d\d$/.test(v.date) &&
+          dateKey(day(v.date)) === v.date
+            ? v.date
+            : "";
+        const time =
+          date &&
+          typeof v.time === "string" &&
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)
+            ? v.time
+            : "";
+        tasks.push(
+          make("task", v.title.trim(), {
+            list: "inbox",
+            date,
+            time,
+            priority: [1, 2, 3].includes(v.priority) ? v.priority : 0,
+          }),
+        );
+      }
+    }
+    const answer = typeof data?.answer === "string" ? data.answer : "";
+    if (answer || tasks.length) return { answer, tasks };
+  } catch {
+    /* Keep plain-text replies readable when the model omits JSON. */
+  }
+  return { answer: raw, tasks: [] };
+}
+
+function encodeAudio(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(Error("读取音频失败"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function Recording({
+  busy,
+  send,
+  report,
+  hasAudio,
+}: {
+  busy: boolean;
+  send: (file: File) => void;
+  report: (error: string) => void;
+  hasAudio: boolean;
+}) {
+  const [clip, setClip] = useState<File>();
+  const [url, setUrl] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      const m = recorder.current;
+      if (m && m.state !== "inactive") m.stop();
+      m?.stream.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+  useEffect(() => {
+    const url = clip ? URL.createObjectURL(clip) : "";
+    setUrl(url);
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [clip]);
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => setSeconds((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
+  function choose(file: File) {
+    if (
+      !/\.(mp3|mp4|m4a|wav|webm|ogg|flac)$/i.test(file.name) ||
+      !file.size ||
+      file.size > limit
+    ) {
+      report("请选择 20 MiB 以内的 MP3、M4A、MP4、WAV、WebM、OGG 或 FLAC 音频");
+      return;
+    }
+    report("");
+    setClip(file);
+  }
+  async function start() {
+    if (recording) {
+      recorder.current?.stop();
+      return;
+    }
+    setWaiting(true);
+    report("");
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!alive.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const media = new MediaRecorder(stream, {
+        mimeType: "audio/webm",
+        audioBitsPerSecond: 64000,
+      });
+      recorder.current = media;
+      const parts: Blob[] = [];
+      let bytes = 0,
+        failed = false;
+      media.ondataavailable = (e) => {
+        if (!e.data.size) return;
+        bytes += e.data.size;
+        if (bytes <= limit) parts.push(e.data);
+        else if (media.state === "recording") media.stop();
+      };
+      media.onerror = () => {
+        failed = true;
+        report("录音中断，请重新录制或导入文件");
+      };
+      media.onstop = () => {
+        media.stream.getTracks().forEach((t) => t.stop());
+        recorder.current = null;
+        if (!alive.current) return;
+        setRecording(false);
+        if (!failed) {
+          choose(
+            new File(parts, ["录音", Date.now()].join("-") + ".webm", {
+              type: "audio/webm",
+            }),
+          );
+          if (bytes > limit)
+            report("达到录音大小上限，已保留前 20 MiB 以内的片段");
+        }
+      };
+      media.start(1000);
+      setSeconds(0);
+      setRecording(true);
+    } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      recorder.current = null;
+      report("无法录音，请检查麦克风权限或改用导入音频");
+    } finally {
+      setWaiting(false);
+    }
+  }
+  return (
+    <div className="ai-record">
+      <div className="ai-line">
+        <button
+          className={recording ? "danger" : "blue"}
+          disabled={(busy && !recording) || waiting || !!clip}
+          onClick={start}
+        >
+          {recording ? (
+            <>
+              <Square />
+              停止录音 · {Math.floor(seconds / 60)}分{seconds % 60}秒
+            </>
+          ) : (
+            <>
+              <Mic />
+              {waiting ? "等待麦克风" : "开始录音"}
+            </>
+          )}
+        </button>
+        <label className="ai-file">
+          <FileAudio />
+          导入音频
+          <input
+            type="file"
+            accept=".mp3,.m4a,.mp4,.wav,.webm,.ogg,.flac"
+            disabled={busy || waiting || recording || !!clip}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) choose(file);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <small>
+          {recording ? "正在录音，离开页面会丢弃录音" : "上限 20 MiB"}
+        </small>
+      </div>
+      {clip && (
+        <>
+          <div className="ai-line">
+            <audio controls src={url} aria-label="录音预览" />
+            <button
+              className="icon"
+              disabled={busy}
+              title="移除录音"
+              onClick={() => setClip(undefined)}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="ai-line">
+            <button
+              className="primary"
+              disabled={busy || !hasAudio}
+              onClick={() => send(clip)}
+            >
+              发送音频并转写
+            </button>
+            <small>
+              {hasAudio ? "转写结果会追加到输入框" : "请先设置转写模型"}
+            </small>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Assistant({ open }: { open: (id: string) => void }) {
+  const [mode, setMode] = useState<(typeof modes)[number][0]>("plan");
+  const [settings, setSettings] = useState(false);
+  const [config, setConfig] = useState(["", "", ""]);
+  const [form, setForm] = useState(["", "", "", ""]);
+  const [message, setMessage] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [tasks, setTasks] = useState<Item[]>([]);
+  const [busy, setBusy] = useState("");
+  const [error, report] = useState("");
+  const [saved, setSaved] = useState("");
+  const [base, chat, audio] = config;
+  useEffect(() => {
+    ai?.AISettings()
+      .then(setConfig)
+      .catch((e) => report(String(e)));
+  }, []);
+
+  async function run(label: string, work: () => Promise<void>) {
+    setBusy(label);
+    report("");
+    try {
+      await work();
+    } catch (e) {
+      report(String(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  function configure(clear = false) {
+    if (!ai) return;
+    const [url, chat, audio, key] = form.map((v) => v.trim());
+    if (!clear && !url) {
+      report("请填写服务地址");
+      return;
+    }
+    void run("保存中", async () => {
+      await ai.SetAI(clear ? "" : url, chat, audio, key);
+      setConfig(await ai.AISettings());
+      setForm(["", "", "", ""]);
+      setSettings(false);
+    });
+  }
+  function ask() {
+    if (!ai) return;
+    void run("正在生成", async () => {
+      const reply = decodeReply(await ai.AskAI(base, mode, message));
+      setAnswer(reply.answer);
+      setTasks(reply.tasks);
+      setSaved("");
+    });
+  }
+  function transcribe(clip: File) {
+    if (!ai) return;
+    void run("正在转写", async () => {
+      const transcript = await ai.TranscribeAI(
+        base,
+        clip.name.split(".").pop()!.toLowerCase(),
+        await encodeAudio(clip),
+      );
+      setMessage((m) => [m, transcript].filter(Boolean).join("\n"));
+    });
+  }
+  function local() {
+    const lines = message
+      .split(/[\n；;。]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (lines.length > 50) {
+      report("本地拆分每次最多 50 项，请分批处理");
+      return;
+    }
+    const rows = lines.map((line) => {
+      const { title, ...fields } = parseQuick(line, "", 0);
+      return make("task", title, { ...fields, list: "inbox" });
+    });
+    setTasks(rows);
+    report(rows.length ? "" : "请先输入待办事项");
+  }
+  function appendToday() {
+    const rows = get().items.filter(
+      (t) =>
+        t.kind === "task" &&
+        !t.isNote &&
+        !t.deleted &&
+        !t.trash &&
+        !t.done &&
+        !isTeam(t) &&
+        t.date === dateKey(),
+    );
+    if (!rows.length) {
+      report("今天暂无个人待办");
+      return;
+    }
+    report("");
+    setMessage((m) =>
+      [
+        m,
+        "今日待办",
+        ...rows.map((t) =>
+          [t.time, t.title, labels[t.priority || 0]].filter(Boolean).join(" "),
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+  function commit(rows: Item[]) {
+    save([...rows, ...get().items]);
+    open(rows[0].id);
+  }
+  function patch(i: number, p: Partial<Item>) {
+    setTasks(tasks.map((t, n) => (n === i ? { ...t, ...p } : t)));
+  }
+  const current = modes.find((m) => m[0] === mode)!;
+  return (
+    <section className="bear-ai">
+      <div className="ai-line ai-tabs">
+        {modes.map(([value, label, Icon]) => (
+          <button
+            aria-pressed={mode === value}
+            key={value}
+            disabled={!!busy}
+            onClick={() => {
+              setMode(value);
+              report("");
+            }}
+          >
+            <Icon />
+            {label}
+          </button>
+        ))}
+        <span className="grow" />
+        <button
+          disabled={!!busy}
+          className="ai-config"
+          aria-expanded={settings}
+          onClick={() => {
+            setForm([...config, ""]);
+            setSettings(!settings);
+            report("");
+          }}
+        >
+          <Settings2 />
+          模型设置
+        </button>
+      </div>
+      {settings && (
+        <div className="ai-settings">
+          <p>
+            兼容 Chat Completions 和 Audio Transcriptions
+            的服务。保存时会覆盖原密钥，留空表示无需密钥。
+          </p>
+          {["服务地址", "对话模型", "转写模型", "API 密钥"].map((label, i) => (
+            <label key={label}>
+              {label}
+              <input
+                type={i === 3 ? "password" : "text"}
+                autoComplete="off"
+                disabled={!!busy || !ai}
+                value={form[i]}
+                placeholder={
+                  [
+                    "https://example.com/v1",
+                    "生成回复、提取任务",
+                    "语音转文字",
+                    "仅保存在这台电脑",
+                  ][i]
+                }
+                onChange={(e) =>
+                  setForm(form.map((v, n) => (n === i ? e.target.value : v)))
+                }
+              />
+            </label>
+          ))}
+          <div className="ai-line">
+            <button
+              className="primary"
+              disabled={!!busy || !ai}
+              onClick={() => configure()}
+            >
+              保存设置
+            </button>
+            {base && (
+              <button
+                className="danger"
+                disabled={!!busy}
+                onClick={() => configure(true)}
+              >
+                清除配置和密钥
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="ai-compose">
+        {mode !== "plan" && (
+          <Recording
+            busy={!!busy}
+            send={transcribe}
+            report={report}
+            hasAudio={!!audio}
+          />
+        )}
+        <textarea
+          aria-label="输入内容"
+          disabled={!!busy}
+          placeholder={current[3]}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+        <div className="ai-line">
+          {mode === "plan" && (
+            <button onClick={appendToday} disabled={!!busy}>
+              <Plus />
+              插入今日待办
+            </button>
+          )}
+          <button onClick={local} disabled={!message.trim() || !!busy}>
+            本地拆分任务
+          </button>
+          <span className="grow" />
+          <button
+            className="primary"
+            disabled={!chat || !message.trim() || !!busy}
+            onClick={ask}
+          >
+            <Send />
+            {mode === "summary"
+              ? "发送文字并总结"
+              : mode === "tasks"
+                ? "发送文字并提取"
+                : "发送给助手"}
+          </button>
+        </div>
+      </div>
+      <small>
+        {base
+          ? "点击发送会将相应的音频或输入框全文交给 " +
+            base +
+            "。本地拆分不会发送内容。"
+          : ai
+            ? "尚未配置模型。可先按行输入待办，使用本地拆分。"
+            : "浏览器预览仅支持本地拆分，请在桌面端配置模型。"}
+      </small>
+      {busy && (
+        <p role="status" className="blue">
+          {busy}…
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="danger">
+          {error}
+        </p>
+      )}
+      {answer && (
+        <div className="ai-answer">
+          <div className="ai-line">
+            <Sparkles className="blue" />
+            <b>助手回复</b>
+            <span className="grow" />
+            <button
+              disabled={!!busy || !!saved}
+              onClick={() => {
+                const note = make("task", "助手笔记 · " + dateKey(), {
+                  isNote: true,
+                  list: "inbox",
+                  note: answer,
+                });
+                commit([note]);
+                setSaved(note.id);
+              }}
+            >
+              <FileText />
+              {saved ? "已存为笔记" : "存为笔记"}
+            </button>
+          </div>
+          <textarea
+            aria-label="助手回复"
+            value={answer}
+            disabled={!!busy}
+            onChange={(e) => {
+              setAnswer(e.target.value);
+              setSaved("");
+            }}
+          />
+        </div>
+      )}
+      {!!tasks.length && (
+        <div className="ai-drafts">
+          <div className="ai-line">
+            <b>待确认任务 · {tasks.length}</b>
+            <span className="grow" />
+            <button
+              className="primary"
+              disabled={
+                !!busy ||
+                tasks.some(
+                  (t) =>
+                    !t.title.trim() ||
+                    (!!t.time && !t.date) ||
+                    (t.date && !/^\d{4}-\d\d-\d\d$/.test(t.date)),
+                )
+              }
+              onClick={() => {
+                commit(tasks.map((t) => ({ ...t, title: t.title.trim() })));
+                setTasks([]);
+              }}
+            >
+              加入收集箱
+            </button>
+          </div>
+          {tasks.map((r, i) => (
+            <div className="ai-line ai-row" key={r.id}>
+              <input
+                aria-label="任务标题"
+                value={r.title}
+                onChange={(e) => patch(i, { title: e.target.value })}
+              />
+              <input
+                type="date"
+                aria-label="日期"
+                value={r.date || ""}
+                max="9999-12-31"
+                onChange={(e) =>
+                  patch(i, {
+                    date: e.target.value,
+                    ...(!e.target.value ? { time: "", repeat: "" } : {}),
+                  })
+                }
+              />
+              <TimeField
+                label="时间"
+                value={r.time}
+                disabled={!r.date}
+                onChange={(time) => patch(i, { time })}
+              />
+              <select
+                aria-label="优先级"
+                value={r.priority || 0}
+                onChange={(e) => patch(i, { priority: Number(e.target.value) })}
+              >
+                {labels.map((l, n) => (
+                  <option key={l} value={n}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              {r.tag && <small>#{r.tag}</small>}
+              {r.repeat && <small>{repeatNames[r.repeat]}</small>}
+              <button
+                className="icon"
+                title="移除草稿"
+                onClick={() => setTasks(tasks.filter((t) => t.id !== r.id))}
+              >
+                <X />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

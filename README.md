@@ -1,23 +1,16 @@
-# 小熊清单社区版
+# 小熊清单客户端
 
-Go、Wails 和 React 构建的多端清单。支持任务、日历、习惯、桌面小组件和账号同步。使用独立应用标识及本地数据目录。登录与同步需要兼容的 HTTPS 服务。
+这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。服务地址由 installer/clients.json 预置，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
 
-## 本地构建
+## 构建与测试
 
-安装 go.mod 指定的 Go、Node.js 24 和 npm。Windows 另需 PowerShell 7、WiX 3.14 和 WebView2，设置 BEAR_WIX 指向 WiX 的 bin 目录。Linux 需 GTK3、WebKitGTK 4.1、AppIndicator 开发包。macOS 需 Xcode。依赖通过 tools/mirrors.sh 和 frontend/.npmrc 指定的国内镜像下载。
+使用 Go 版本见 go.mod，Node.js 24，依赖镜像见 tools/mirrors.sh 或 tools/mirrors.ps1。Windows 需 PowerShell 7 和 WiX 3，Linux 需 GTK 3、WebKitGTK 4.1 与托盘依赖，macOS 和 iOS 需 Xcode。Android 需 JDK 与 Android SDK。按当前平台选择目标。
 
 ~~~sh
-node --test installer/client/release.test.mjs
+node --test installer/client/release.test.mjs tests/delta.mjs
 node installer/clients.mjs --targets desktop,pwa,ios-source
-node installer/clients.mjs --targets android --init-android
 ~~~
 
-输出在 build/clients。Android 需要 JDK 21、Android SDK 35 与 Build Tools 35.0.0。首次本地测试用 --init-android 生成测试证书，保管好 .tools/signing。iOS 归档见 apps/ios/README.md。
+桌面入口在 apps/desktop，移动端原生工程在 apps/android 与 apps/ios，界面在 frontend/src，增量同步在 frontend/src/client/delta.ts。首次同步获取快照，随后只发送变更记录，版本失效后重新合并。清单和附件请勿提交至仓库。
 
-## 自动打包
-
-main、codex/release/desktop 和 PR 验证打包。版本标签 vX.Y.Z 必须匹配 frontend/package.json。打标签时生成 GitHub Release，手动从 main 运行仅保存构建产物。发布前递增 installer/clients.json 的 buildNumber。
-
-正式签署社区 APK 需要本仓库独立的 ANDROID_P12_BASE64 和 ANDROID_PASSWORD 两个 Actions secrets。别名变量 ANDROID_ALIAS 默认 bearlist。测试构建使用临时证书。配置 BEAR_IOS_TEAM 后，可用 ios-signing 环境的 IOS_P12_BASE64、IOS_P12_PASSWORD 和 IOS_PROFILE_BASE64 导出 IPA。签名后的 IPA 仅保留在构建产物。
-
-默认账号服务由 installer/clients.json 指定。可通过 BEAR_PUBLIC_URL 或 --server 指向独立的 HTTPS 根地址。Android 内置网页，iOS 容器和 PWA 访问服务端的 /app，请给社区版部署对应的 PWA 资源并配置独立站点，避免覆盖其他部署。
+GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。公开工作流不持有发布凭据。下载与更新请使用经签名和审核的官网发布包。

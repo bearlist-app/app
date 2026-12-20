@@ -1,0 +1,181 @@
+.pl-stat-title,
+.pl-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pl-task button:not(.tick),
+.pl-rate span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-track b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  font-weight: 500;
+  border-radius: 13px;
+}
+.pl-timeline {
+  min-width: calc(186px + var(--cols) * 45px);
+}
+.pl-track {
+  display: grid;
+  grid-template-columns: 186px 1fr;
+  border-bottom: 1px solid var(--line);
+}
+.pl-track > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+.pl-track:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+}
+.pl-track:first-child button {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  padding-block: 7px;
+}
+.pl-track:first-child button b {
+  min-width: 38px;
+}
+.pl-track:first-child > b,
+.pl-task {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  z-index: 1;
+  padding: 0 10px;
+  text-align: left;
+  justify-content: flex-start;
+  height: 100%;
+}
+.pl-task .tick {
+  align-self: center;
+  margin-top: 0;
+}
+.pl-task button:not(.tick) {
+  text-align: left;
+}
+.pl-track:first-child button,
+.pl-trackline > i {
+  border-left: 1px solid var(--line);
+}
+.pl-trackline {
+  grid-template-rows: 45px;
+}
+.pl-trackline .pl-event {
+  align-self: center;
+  width: calc(100% - 5px);
+  margin-left: 2px;
+}
+.pl-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px 0;
+  background: var(--fill);
+  border-radius: 10px;
+}
+.pl-kpis > div {
+  text-align: center;
+}
+.pl-kpis > div + div {
+  border-left: 1px solid var(--edge);
+}
+.pl-kpis b {
+  display: block;
+  font-size: 27px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+.pl-kpis > div:first-child b {
+  color: var(--blue);
+}
+.pl-stat-title {
+  justify-content: space-between;
+  margin: 26px 0 10px;
+}
+.pl-plot {
+  display: flex;
+  gap: 3px;
+  height: 200px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+.pl-plot button {
+  display: flex;
+  flex: 1;
+  min-width: 25px;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 12px;
+  padding: 5px 0;
+  border-radius: 6px;
+}
+.pl-plot button:hover,
+.pl-plot button[aria-pressed="true"] {
+  background: var(--fill);
+}
+.pl-plot small {
+  height: 20px;
+  white-space: nowrap;
+}
+.pl-plot i {
+  width: min(65%, 40px);
+  background: var(--blue);
+  border-radius: 4px 4px 0 0;
+  min-height: 2px;
+}
+.pl-breakdown > button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pl-rate {
+  display: grid;
+  grid-template-columns: minmax(55px, 20%) 1fr auto 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  font-size: 13px;
+}
+.pl-rate div,
+.pl-rate i {
+  display: block;
+  height: 7px;
+  border-radius: 6px;
+  background: var(--fill);
+}
+.pl-rate i {
+  background: var(--tone);
+}
+.pl-rate b {
+  text-align: right;
+}
+@container (max-width:600px) {
+  .pl-kpis b {
+    font-size: 23px;
+  }
+  .pl-plot button {
+    min-width: 38px;
+  }
+  .pl-tip {
+    align-items: flex-start;
+  }
+  .pl-timeline {
+    min-width: calc(136px + var(--cols) * 56px);
+  }
+  .pl-track {
+    grid-template-columns: 136px 1fr;
+  }
+}

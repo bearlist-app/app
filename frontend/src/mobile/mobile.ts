@@ -95,14 +95,20 @@ export const phoneStore = {
       credentials: "omit",
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(op === "sync/changes" ? 60000 : 15000),
       headers: {
         "Content-Type": "application/json",
         "X-Bear-App": "1",
-        ...(op.startsWith("member/") ? { Authorization: authorization } : {}),
+        ...(op.startsWith("member/") || op === "sync/changes"
+          ? { Authorization: authorization }
+          : {}),
       },
       body,
     });
+    if (op === "sync/changes") {
+      if (r.status === 404 || r.status === 405) return '{"legacy":true}';
+      if (!r.ok) throw Error("同步失败 HTTP " + r.status);
+    }
     return r.text();
   },
   Load: () => local(),

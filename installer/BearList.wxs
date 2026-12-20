@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="小熊清单社区版" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="BearList" UpgradeCode="CA536CF8-EE59-4738-91C7-145FB53069E2">
+  <Product Id="*" Name="小熊清单" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="BearList" UpgradeCode="D35E95BF-7592-427C-A448-B58D0D644AD9">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" SummaryCodepage="936"/>
-    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的小熊清单社区版。" AllowSameVersionUpgrades="yes"/>
+    <MajorUpgrade DowngradeErrorMessage="已安装较新版本的小熊清单。" AllowSameVersionUpgrades="yes"/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
     <Icon Id="BearList.ico" SourceFile="apps\desktop\resources\bear.ico"/>
     <Property Id="ARPPRODUCTICON" Value="BearList.ico"/>
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
         <Directory Id="ProgramsDir" Name="Programs">
-          <Directory Id="INSTALLDIR" Name="BearListCommunity">
-            <Component Id="Client" Guid="41796E8D-68A5-47DE-B39D-53993A49323E" Win64="yes">
-              <RegistryValue Root="HKCU" Key="Software\BearListCommunity\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
-              <File Id="ClientExe" Name="小熊清单社区版.exe" Source="build\installer\BearList.exe"/>
-              <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="小熊清单社区版" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
-              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="小熊清单社区版" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
+          <Directory Id="INSTALLDIR" Name="BearList">
+            <Component Id="Client" Guid="3FC81EA9-DABC-431E-8BDD-E91F1DCF19D3" Win64="yes">
+              <RegistryValue Root="HKCU" Key="Software\BearList\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+              <File Id="ClientExe" Name="小熊清单.exe" Source="build\installer\BearList.exe"/>
+              <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
+              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
               <RemoveFolder Id="RemoveDir" Directory="INSTALLDIR" On="uninstall"/>
             </Component>
           </Directory>
@@ -23,7 +23,7 @@
       <Directory Id="DesktopFolder"/>
       <Directory Id="ProgramMenuFolder"/>
     </Directory>
-    <Feature Id="BearList" Title="小熊清单社区版" Level="1"><ComponentRef Id="Client"/></Feature>
+    <Feature Id="BearList" Title="小熊清单" Level="1"><ComponentRef Id="Client"/></Feature>
     <UIRef Id="WixUI_InstallDir"/>
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
     <UI>

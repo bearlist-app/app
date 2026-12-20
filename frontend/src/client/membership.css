@@ -1,0 +1,89 @@
+.plans,
+.membership header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.membership {
+  background: var(--tint);
+  color: var(--ink);
+  padding: 14px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.membership.featured {
+  max-width: 470px;
+  margin: 36px auto;
+  padding: 24px;
+}
+.membership header {
+  padding: 0;
+  min-height: 32px;
+  height: auto;
+  background: none;
+  border: none;
+  color: var(--blue);
+  font-size: 15px;
+}
+.membership .upgrade {
+  margin-left: auto;
+  background: var(--blue);
+  color: var(--accentInk);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.membership p,
+.membership small,
+.membership summary {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+.membership summary,
+.checkout button {
+  color: var(--blue);
+  cursor: pointer;
+}
+.plans {
+  margin-top: 12px;
+}
+.plans button {
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid transparent;
+  font-size: 14px;
+}
+.plans [aria-pressed="true"] {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.checkout {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 12px;
+}
+.vipLabel {
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 10px;
+}
+
+.membership .plans {
+  flex-wrap: wrap;
+}
+.membership .plans button {
+  min-width: min(140px, 100%);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.membership .plans small {
+  margin: 0;
+}
+.membership .plans strong {
+  flex-shrink: 0;
+}

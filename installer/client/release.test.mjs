@@ -24,13 +24,13 @@ test("发布地址规范化并拒绝不安全或含路径的目标", () => {
     assert.throws(() => origin(candidate), candidate);
   }
 });
-test("各端共享配置，命令行优先，不读取环境密钥", () => {
+test("各端共享配置，命令行优先，不读取收款密钥", () => {
   const f = path.join(root, "installer/clients.json");
   const defaultCfg = JSON.parse(read(f));
   assert.equal(config(f, {}).server, defaultCfg.server);
   const env = {
     BEAR_PUBLIC_URL: "https://env.example",
-    BEAR_DUMMY_KEY: "test-never-embed",
+    BEAR_WXPAY_API_KEY: "test-never-embed",
   };
   assert.equal(config(f, env).server, env.BEAR_PUBLIC_URL);
   const cfg = config(f, env, "https://flag.example");

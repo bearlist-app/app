@@ -1,0 +1,33 @@
+.bearUpdate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--fill);
+}
+.bearUpdate > svg {
+  color: var(--blue);
+}
+.bearUpdate > div {
+  flex: 1;
+  min-width: 0;
+}
+.bearUpdate small {
+  display: block;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.bearUpdate button {
+  white-space: nowrap;
+}
+.bearUpdate.updateNotice {
+  position: fixed;
+  bottom: 12px;
+  right: 24px;
+  width: min(390px, 90vw);
+  box-shadow: 0 10px 36px #16234025;
+  z-index: 2000;
+}

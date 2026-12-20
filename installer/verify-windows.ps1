@@ -10,7 +10,7 @@ $log = "$dst.log"
 $check = Start-Process -FilePath msiexec.exe -ArgumentList @('/a', ('"' + $pkg + '"'), '/qn', ('TARGETDIR="' + $dst + '"'), '/L*v', ('"' + $log + '"')) -WindowStyle Hidden -Wait -PassThru
 if ($check.ExitCode) { throw "Administrative extraction failed. Check $log" }
 $files = @(Get-ChildItem -LiteralPath $dst -Recurse -Filter '*.exe')
-if ($files.Count -ne 1 -or $files[0].Name -ne '小熊清单社区版.exe' -or (Get-FileHash -LiteralPath $files[0].FullName).Hash -ne (Get-FileHash build/installer/BearList.exe).Hash) {
+if ($files.Count -ne 1 -or $files[0].Name -ne '小熊清单.exe' -or (Get-FileHash -LiteralPath $files[0].FullName).Hash -ne (Get-FileHash build/installer/BearList.exe).Hash) {
     throw 'Unexpected desktop payload'
 }
 Write-Output "Verified $pkg"

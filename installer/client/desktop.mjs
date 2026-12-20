@@ -52,7 +52,7 @@ export function desktop(cfg, out) {
     binary = path.join(
       "build",
       target,
-      os === "linux" ? "bearlist" : "小熊清单社区版.app/Contents/MacOS/BearList",
+      os === "linux" ? "bearlist" : "小熊清单.app/Contents/MacOS/BearList",
     );
     run("bash", ["installer/unix.sh", "--reuse-build"]);
   }
@@ -66,4 +66,17 @@ export function desktop(cfg, out) {
       .toLowerCase() !== hash(pkg)
   )
     throw Error("安装包校验失败");
+  const key = process.env.BEAR_UPDATE_KEY || ".tools/bear-update.key";
+  if (process.env.BEAR_UPDATE_KEY || fs.existsSync(key)) {
+    run("go", [
+      "run",
+      "./tools/release",
+      "-dir",
+      out,
+      "-key",
+      key,
+      "-platform",
+      target,
+    ]);
+  } else console.warn("未配置更新签名密钥，仅生成手动安装包。");
 }

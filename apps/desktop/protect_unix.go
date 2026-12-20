@@ -18,7 +18,7 @@ var keyLock sync.Mutex
 func wrappingKey(create bool) ([]byte, error) {
 	keyLock.Lock()
 	defer keyLock.Unlock()
-	const service = "org.bearlist.desktop.community"
+	const service = "org.bearlist.desktop"
 	const account = "credentials-v1"
 	raw, err := keyring.Get(service, account)
 	if create && errors.Is(err, keyring.ErrNotFound) {

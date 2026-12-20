@@ -37,7 +37,7 @@ func (a *App) AccountRequest(server, op, body string) (string, error) {
 		if syncdb.ValidateURL(server+"/bearlist.json") != nil {
 			return "", errors.New("请输入有效的 HTTPS 服务器地址")
 		}
-	case op == "member/approve" || op == "member/logout" || extensionOperation(op):
+	case op == "sync/changes" || op == "member/approve" || op == "member/logout" || extensionOperation(op):
 		var e error
 		c, e = a.credentials()
 		if e != nil {
@@ -57,12 +57,25 @@ func (a *App) AccountRequest(server, op, body string) (string, error) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Bear-App", "1")
 	client := http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if op == "sync/changes" {
+		client.Timeout = 60 * time.Second
+	}
 	res, e := client.Do(req)
 	if e != nil {
 		return "", errors.New("无法连接账号服务")
 	}
 	defer res.Body.Close()
-	b, e := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+	limit := int64(2 << 20)
+	if op == "sync/changes" {
+		if res.StatusCode == 404 || res.StatusCode == 405 {
+			return `{"legacy":true}`, nil
+		}
+		if res.StatusCode != 200 {
+			return "", errors.New("同步失败 HTTP " + res.Status)
+		}
+		limit = syncdb.Limit + 1024
+	}
+	b, e := io.ReadAll(io.LimitReader(res.Body, limit))
 	if e != nil || !json.Valid(b) {
 		return "", errors.New("请检查同步服务版本")
 	}

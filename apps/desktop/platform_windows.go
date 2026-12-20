@@ -19,10 +19,10 @@ import (
 var trayIcon []byte
 var user32 = windows.NewLazySystemDLL("user32.dll")
 
-const windowClass = "BearListCommunityDesktopWindow"
+const windowClass = "BearListDesktopWindow"
 
 func setupProcess() {
-	id, _ := windows.UTF16PtrFromString("BearListCommunity.Desktop")
+	id, _ := windows.UTF16PtrFromString("BearList.Desktop")
 	windows.NewLazySystemDLL("shell32.dll").NewProc("SetCurrentProcessExplicitAppUserModelID").Call(uintptr(unsafe.Pointer(id)))
 }
 func platformOptions(o *options.App, main bool) {
@@ -43,7 +43,7 @@ func platformOptions(o *options.App, main bool) {
 		o.Windows.WindowIsTranslucent = true
 		o.Windows.BackdropType = winopts.None
 		if dir, err := os.UserCacheDir(); err == nil {
-			o.Windows.WebviewUserDataPath = filepath.Join(dir, "BearListCommunity", "WidgetWebView", os.Args[2])
+			o.Windows.WebviewUserDataPath = filepath.Join(dir, "BearList", "WidgetWebView", os.Args[2])
 		}
 	}
 }

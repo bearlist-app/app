@@ -1,0 +1,126 @@
+.team-page {
+  max-width: 760px;
+  padding: 4px 0 20px;
+  overflow-wrap: anywhere;
+}
+.team-page section {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.team-page section:first-child {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.team-page h3 {
+  font-size: 15px;
+  gap: 9px;
+}
+.team-page h3 svg {
+  color: var(--blue);
+}
+.team-line {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+.team-page .team-line h3 {
+  flex: 1 1 150px;
+}
+.team-page p:not(.danger) {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.75;
+  margin: 10px 0;
+}
+.team-page input,
+.team-page select,
+.team-fields input,
+.team-fields select {
+  padding: 8px 10px;
+  flex: 1 1 115px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--fill);
+}
+.team-page select {
+  flex: 1 1 155px;
+}
+.team-page input:focus,
+.team-fields input:focus,
+.team-page select:focus,
+.team-fields select:focus {
+  border-color: var(--blue);
+}
+.team-page label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 170px;
+  min-width: 0;
+  font-size: 13px;
+}
+.team-page label input {
+  font-size: 14px;
+}
+.team-page section > h3 {
+  margin-bottom: 13px;
+}
+.team-user {
+  padding: 4px 10px;
+  font-size: 13px;
+  background: var(--fill);
+  border-radius: 7px;
+  display: inline-flex;
+  gap: 6px;
+}
+.team-task {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  width: 100%;
+  text-align: left;
+  border-radius: 6px;
+}
+.team-task:hover {
+  background: var(--fill);
+}
+.team-fields {
+  margin-top: 18px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.team-fields .team-line > svg,
+.team-fields summary {
+  color: var(--sub);
+}
+.team-fields summary {
+  cursor: pointer;
+}
+.team-fields input,
+.team-fields select {
+  padding: 6px 8px;
+}
+.team-comment {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  margin-bottom: 10px;
+}
+.team-comment p {
+  white-space: pre-wrap;
+}
+.team-events > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.team-page .team-events > div p:not(.danger) {
+  color: inherit;
+  margin: 3px 0;
+}

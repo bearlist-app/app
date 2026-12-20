@@ -1,4 +1,5 @@
-import {extensionState,startExtensions} from "./extensionStore";
+import { SyncCursor } from "./delta";
+import { extensionState, startExtensions } from "./extensionStore";
 import { mobile, phoneStore } from "../mobile/mobile";
 import { advance, activity, isTeam, instance } from "./rules";
 import { change, merge, seed, day, type Item } from "./model";
@@ -23,7 +24,7 @@ const encode = (items: Item[]) => JSON.stringify({ version: 1, items });
 const decode = (s: string): Item[] => JSON.parse(s).items;
 const listeners = new Set<() => void>();
 let state = {
-  ...extensionState(!storage),
+  ...extensionState(),
   items: [] as Item[],
   url: "",
   user: "",
@@ -164,21 +165,42 @@ export async function login(
   else await storage.Login(url, user, password);
   localStorage.setItem("bear-login", JSON.stringify({ user }));
 }
-let periodic = 0;
+const cursor = new SyncCursor();
+let periodic = 0,
+  failures = 0,
+  lastAttempt = 0;
+function tick() {
+  if (!state.interval) return;
+  const delay = Math.max(state.interval, 1) * 60000;
+  periodic = window.setTimeout(
+    async () => {
+      if (navigator.onLine && (!mobile || !document.hidden)) await sync();
+      clearTimeout(periodic);
+      tick();
+    },
+    Math.max(delay, Math.min(300000, 15000 * 2 ** failures)) *
+      (0.9 + Math.random() * 0.2),
+  );
+}
 function scheduleKey() {
   return "bear-frequency:" + JSON.stringify([state.url, state.user]);
 }
 export function schedule(minutes: number) {
   if (![-1, 0, 1, 5, 15, 30, 60].includes(minutes)) minutes = -1;
-  clearInterval(periodic);
+  clearTimeout(periodic);
   clearTimeout(timer);
   set({ interval: minutes });
   localStorage.setItem(scheduleKey(), String(minutes));
-  if (minutes)
-    periodic = window.setInterval(sync, Math.max(minutes, 1) * 60000);
+  tick();
 }
 function auto() {
-  if (state.interval === -1) void sync();
+  if (
+    state.interval === -1 &&
+    (state.pending || Date.now() - lastAttempt > 15000)
+  ) {
+    clearTimeout(timer);
+    timer = window.setTimeout(sync, 250 + Math.random() * 2000);
+  }
 }
 export async function prepareUpdate() {
   while (writing) await writing;
@@ -190,7 +212,8 @@ export async function logout() {
   await writing;
   if (state.disk) throw Error(state.disk);
   clearTimeout(timer);
-  clearInterval(periodic);
+  clearTimeout(periodic);
+  cursor.reset();
   if (navigator.onLine)
     await requestAccount("", "member/logout").catch(() => {});
   await storage?.Logout();
@@ -211,30 +234,45 @@ export async function importLocal() {
 }
 export async function sync() {
   if (!storage || !state.url || state.busy) return;
+  lastAttempt = Date.now();
   set({ busy: true, error: "" });
   try {
     await writing;
     if (state.disk) throw Error(state.disk);
     const snapshot = state.items;
-    const remote = decode(
-      await storage.Sync(encode(snapshot.filter((r) => !r.demo && !isTeam(r)))),
-    );
+    const local = snapshot.filter((r) => !r.demo && !isTeam(r));
+    const scope = scheduleKey();
+    const delta =
+      typeof storage.AccountRequest === "function"
+        ? await cursor.exchange(scope, local, (request) =>
+            requestAccount("", "sync/changes", request),
+          )
+        : undefined;
+    const remote = delta ?? decode(await storage.Sync(encode(local)));
+    if (scope !== scheduleKey()) {
+      cursor.reset();
+      return;
+    }
     const dirty = snapshot !== state.items;
     set({ pending: dirty });
-    save(
-      merge(
-        state.items,
-        remote.filter((r) => !isTeam(r)),
-      ),
-      dirty,
-    );
+    if (remote !== local)
+      save(
+        merge(
+          state.items,
+          remote.filter((r) => !isTeam(r)),
+        ),
+        dirty,
+      );
     await writing;
     if (state.disk) throw Error(state.disk);
+    failures = 0;
     set({ last: new Date().toLocaleTimeString("zh-CN", { hour12: false }) });
   } catch (e) {
+    failures = Math.min(5, failures + 1);
     set({ error: String(e) });
   } finally {
     set({ busy: false });
+    if (state.pending && state.interval === -1 && !failures) auto();
   }
 }
 export async function init() {

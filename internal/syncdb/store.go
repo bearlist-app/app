@@ -1,11 +1,11 @@
 package syncdb
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -85,7 +85,7 @@ func Decode(b []byte) (Doc, error) {
 	if len(b) > Limit {
 		return d, fmt.Errorf("数据超过 256 MiB 限制")
 	}
-	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if !json.Valid(b) || dec.Decode(&d) != nil || d.Version != 1 || d.Items == nil {
 		return d, bad

@@ -1,0 +1,137 @@
+.bear-ai {
+  max-width: 820px;
+  margin: 6px auto 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+.bear-ai .ai-line {
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.bear-ai .ai-tabs {
+  gap: 6px;
+}
+.bear-ai .ai-tabs button {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.bear-ai .ai-tabs [aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--blue);
+  font-weight: 600;
+}
+.bear-ai .ai-config {
+  color: var(--sub);
+}
+.bear-ai .ai-compose,
+.bear-ai .ai-answer {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 18px;
+}
+.bear-ai .ai-compose:focus-within {
+  border-color: var(--blue);
+}
+.bear-ai textarea {
+  min-height: 125px;
+  max-height: 38vh;
+  overflow: auto;
+  line-height: 1.8;
+  resize: vertical;
+  margin-bottom: 14px;
+}
+.bear-ai .ai-answer textarea {
+  margin: 12px 0 0;
+}
+.bear-ai .ai-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.bear-ai .ai-file {
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.bear-ai .ai-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.bear-ai .ai-file:focus-within {
+  outline: 2px solid var(--blue);
+}
+.bear-ai .ai-file:has(:disabled) {
+  opacity: 0.5;
+}
+.bear-ai audio {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 34px;
+}
+.bear-ai .ai-settings {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--fill);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bear-ai .ai-settings p {
+  font-size: 13px;
+}
+.bear-ai .ai-settings label {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr);
+  align-items: center;
+}
+.bear-ai .ai-settings input,
+.bear-ai .ai-row input,
+.bear-ai .ai-row select {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px;
+}
+.bear-ai input:focus,
+.bear-ai select:focus {
+  border-color: var(--blue);
+}
+.bear-ai .ai-row {
+  padding: 10px 0;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.bear-ai .ai-row input:first-child {
+  flex: 1 1 160px;
+}
+.bear-ai .ai-row input[type="date"] {
+  width: 146px;
+}
+.bear-ai .ai-row input[type="time"] {
+  width: 114px;
+}
+.bear-ai .ai-row select {
+  font-size: 13px;
+}
+.bear-ai .ai-drafts {
+  padding-top: 4px;
+}
+.bear-ai .ai-drafts > .ai-line:first-child {
+  padding-bottom: 8px;
+}

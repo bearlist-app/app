@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 import type { Plan } from "./PlannerShared";
-export function extraPlanner(_plan: Plan, _filter: ReactNode) {
-  return null;
+import { Statistics } from "./PlannerStats";
+import "./extendedPlanner.css";
+export function extraPlanner(plan: Plan, filter: ReactNode) {
+  return plan.page === "stats" ? (
+    <Statistics plan={plan} filter={filter} />
+  ) : null;
 }

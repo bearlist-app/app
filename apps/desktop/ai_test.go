@@ -1,0 +1,87 @@
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestAIIntegration(t *testing.T) {
+	const key = "test-key-never-expose"
+	app := App{dir: t.TempDir()}
+	for _, bad := range []string{"http://example.org", "https://example.org?a=1", "https://me:pass@example.org", "https://example.org/#abc"} {
+		if app.SetAI(bad, "chat", "", key) == nil {
+			t.Fatal("bad URL", bad)
+		}
+	}
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key || r.Method != "POST" {
+			t.Error("request auth or method")
+		}
+		switch r.URL.Path {
+		case "/v1/chat/completions":
+			var input struct {
+				Model    string
+				Messages []struct{ Content string }
+			}
+			if json.NewDecoder(r.Body).Decode(&input) != nil || input.Model != "chat" || len(input.Messages) != 2 || input.Messages[1].Content != "准备周会" || !strings.Contains(input.Messages[0].Content, "提取") {
+				t.Error("chat input")
+			}
+			io.WriteString(w, `{"choices":[{"message":{"content":"周会摘要"}}]}`)
+		case "/v1/audio/transcriptions":
+			f, info, err := r.FormFile("file")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer f.Close()
+			b, err := io.ReadAll(f)
+			if err != nil || string(b) != "sample-audio" || info.Filename != "recording.webm" || r.FormValue("model") != "asr" {
+				t.Error("wrong multipart data")
+			}
+			io.WriteString(w, `{"text":"准备周会"}`)
+		default:
+			http.Error(w, "unknown", 404)
+		}
+	}))
+	defer service.Close()
+	base := service.URL + "/v1"
+	if err := app.SetAI(base+"/", "chat", "asr", key); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(app.dir, "assistant.dat"))
+	if err != nil || bytes.Contains(raw, []byte(key)) {
+		t.Fatal("plaintext key", err)
+	}
+	public, err := app.AISettings()
+	if err != nil || strings.Join(public, "|") != base+"|chat|asr" {
+		t.Fatal(public, err)
+	}
+	if _, err = app.AskAI(base+"changed", "summary", "准备周会"); err == nil {
+		t.Fatal("address changed")
+	}
+	if _, err = app.TranscribeAI(base, "webm", "bad"); err == nil {
+		t.Fatal("invalid recording")
+	}
+	message, err := app.TranscribeAI(base, "webm", base64.StdEncoding.EncodeToString([]byte("sample-audio")))
+	if err != nil || message != "准备周会" {
+		t.Fatal(message, err)
+	}
+	reply, err := app.AskAI(base, "summary", message)
+	if err != nil || reply != "周会摘要" {
+		t.Fatal(reply, err)
+	}
+	if err = app.SetAI("", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = app.readAI(); !os.IsNotExist(err) {
+		t.Fatal("settings not removed", err)
+	}
+}

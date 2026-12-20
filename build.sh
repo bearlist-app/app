@@ -10,20 +10,20 @@ tags=desktop,production
 case "$os" in
   linux) tags+=,webkit2_41 ;;
   darwin) ;;
-  *) echo "Windows 请使用 build.ps1" >&2; exit 1 ;;
+  *) echo "Windows 请运行 node installer/clients.mjs --targets desktop" >&2; exit 1 ;;
 esac
 export CGO_ENABLED=1
 out="build/$os-$arch"
 mkdir -p "$out"
 flags="-s -w"
 tags+=,clientrelease
-  flags+=" -X main.releaseCloudURL=$BEAR_RELEASE_ORIGIN"
+flags+=" -X main.releaseCloudURL=$BEAR_RELEASE_ORIGIN"
 go test -tags "$tags" ./apps/desktop
 if [[ $os == linux ]]; then
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$out/bearlist" ./apps/desktop
   cp apps/desktop/resources/icon.png "$out/bearlist.png"
 else
-  app="$out/小熊清单社区版.app/Contents"
+  app="$out/小熊清单.app/Contents"
   mkdir -p "$app/MacOS" "$app/Resources"
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$app/MacOS/BearList" ./apps/desktop
   cp apps/desktop/resources/Info.plist "$app/"
@@ -35,6 +35,6 @@ else
   done
   iconutil -c icns "$icons" -o "$app/Resources/BearList.icns"
   plutil -lint "$app/Info.plist"
-  codesign --force --sign - "$out/小熊清单社区版.app"
-  codesign --verify --strict "$out/小熊清单社区版.app"
+  codesign --force --sign - "$out/小熊清单.app"
+  codesign --verify --strict "$out/小熊清单.app"
 fi

@@ -1,18 +1,45 @@
-import type { LucideIcon } from "lucide-react";
-import type { Item } from "./model";
+import {
+  ChartGantt,
+  ChartNoAxesCombined,
+  UsersRound,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+import { Membership } from "./Membership";
+import { Team } from "./Team";
+import { Assistant } from "./Assistant";
+import { Planner } from "./Planner";
 import type { PlannerProps } from "./PlannerShared";
-export const extensionModules: [string, string, LucideIcon][] = [];
-export function startWorkspace() {}
-export const plannerShortcut = (_page: string) => false;
-export function ExtraFields(_props: { r: Item }) {
-  return null;
+import { mobile } from "../mobile/mobile";
+import { get } from "./store";
+export { TeamFields as ExtraFields, startTeam as startWorkspace } from "./Team";
+export { Membership as SettingsExtension } from "./Membership";
+
+export const extensionModules: [string, string, LucideIcon][] = [
+  ["timeline", "时间线", ChartGantt],
+  ["stats", "数据统计", ChartNoAxesCombined],
+];
+if (!mobile)
+  extensionModules.push(
+    ["team", "共享协作", UsersRound],
+    ["assistant", "AI 助手", Sparkles],
+  );
+export const plannerShortcut = (page: string) => page === "timeline";
+function locked(page: string) {
+  const { member } = get();
+  return ["stats", "timeline"].includes(page) && member.allowed[page] !== true;
 }
-export function SettingsExtension() {
-  return null;
+export function ExtensionBadge({ page }: { page: string }) {
+  return locked(page) && get().member.vipOnly[page] ? (
+    <small aria-hidden="true" className="vipLabel">
+      VIP
+    </small>
+  ) : null;
 }
-export function ExtensionBadge(_props: { page: string }) {
-  return null;
-}
-export function ExtensionView(_props: PlannerProps) {
-  return null;
+export function ExtensionView(props: PlannerProps) {
+  if (locked(props.page)) return <Membership expanded />;
+  if (props.page === "assistant") return <Assistant open={props.open} />;
+  if (props.page === "team")
+    return <Team lists={props.lists} open={props.open} />;
+  return <Planner {...props} />;
 }
