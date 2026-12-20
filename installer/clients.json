@@ -1,5 +1,6 @@
 {
   "server": "https://bearlist.enas.ltd",
   "applicationId": "ltd.enas.bearlist",
-  "buildNumber": 20200
+  "buildNumber": 20201,
+  "updates": "https://bearlist.tencent.enas.ltd"
 }

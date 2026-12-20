@@ -4,7 +4,13 @@ on:
   push:
     branches: [main, codex/release/desktop]
     tags: ['v*']
+    paths-ignore: ['installer/pc-draft.json']
   workflow_dispatch:
+    inputs:
+      desktop_only:
+        description: 仅构建 Windows、macOS 和 Linux
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -16,20 +22,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: windows-2022, target: desktop, platform: windows-amd64}
-          - {runner: ubuntu-24.04, target: desktop, platform: linux-amd64}
-          - {runner: macos-15, target: desktop, platform: darwin-arm64}
-          - {runner: ubuntu-24.04, target: android, platform: android}
-          - {runner: macos-15, target: 'pwa,ios-source', platform: mobile}
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android","mobile"]') }}
+    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || (matrix.platform == 'darwin-arm64' || matrix.platform == 'mobile') && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     defaults:
       run:
         shell: bash
         working-directory: .
     env:
-      TARGET: ${{ matrix.target }}
+      TARGET: ${{ matrix.platform == 'android' && 'android' || matrix.platform == 'mobile' && 'pwa,ios-source' || 'desktop' }}
       PLATFORM: ${{ matrix.platform }}
       RELEASE: 'false'
     steps:
@@ -61,8 +62,20 @@ jobs:
           $bin = Join-Path $env:WIX 'bin'
           if (!(Test-Path "$bin\light.exe")) { throw 'Missing WiX 3' }
           "BEAR_WIX=$bin" >> $env:GITHUB_ENV
-      - name: Compile and test without credentials
+      - name: Check configured Cloud service
+        if: github.event_name != 'pull_request' && matrix.platform == 'windows-amd64'
+        env:
+          BEAR_PUBLIC_URL: ${{ secrets.BEAR_PUBLIC_URL }}
         run: |
+          test -n "$BEAR_PUBLIC_URL" || { echo "Missing BEAR_PUBLIC_URL"; exit 1; }
+          node installer/clients.mjs --targets desktop --check --check-online
+      - name: Compile, test and package
+        env:
+          BEAR_PUBLIC_URL: ${{ github.event_name != 'pull_request' && secrets.BEAR_PUBLIC_URL || '' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            test -n "$BEAR_PUBLIC_URL" || { echo "Missing BEAR_PUBLIC_URL"; exit 1; }
+          fi
           source tools/mirrors.sh
           (cd frontend && npm ci && npm run build:client)
           if [[ $TARGET == desktop ]]; then go test -tags clientrelease,webkit2_41 ./...; fi

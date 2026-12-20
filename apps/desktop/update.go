@@ -24,6 +24,9 @@ import (
 //go:embed update.pub
 var updateKey string
 
+// The download site may be hosted separately from the account API.
+var releaseUpdateURL string
+
 const target = runtime.GOOS + "-" + runtime.GOARCH
 
 type updater struct {
@@ -38,7 +41,10 @@ func (a *App) CheckUpdate() (string, error) {
 	if e != nil {
 		return "", errUpdate
 	}
-	server := cloudURL()
+	server := releaseUpdateURL
+	if server == "" {
+		server = cloudURL()
+	}
 	if !strings.Contains(server, "://") {
 		server = "https://" + server
 	}

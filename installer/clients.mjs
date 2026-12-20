@@ -64,7 +64,7 @@ async function release() {
     cfg.buildNumber,
     targets.join(", "),
     "→",
-    cfg.server,
+    process.env.BEAR_PUBLIC_URL ? "已使用部署配置" : cfg.server,
   );
   if (args["check-online"]) {
     for (const route of ["/healthz", "/app"]) {

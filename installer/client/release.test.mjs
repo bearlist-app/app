@@ -35,6 +35,8 @@ test("各端共享配置，命令行优先，不读取收款密钥", () => {
   assert.equal(config(f, env).server, env.BEAR_PUBLIC_URL);
   const cfg = config(f, env, "https://flag.example");
   assert.equal(cfg.server, "https://flag.example");
+  assert.equal(cfg.updates, defaultCfg.updates);
+  assert.notEqual(cfg.updates, cfg.server);
   assert(!JSON.stringify(cfg).includes("test-never-embed"));
 });
 test("无效的地址和未知目标在编译前终止", () => {

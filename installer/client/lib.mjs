@@ -67,7 +67,7 @@ export function config(file, env, override) {
   const version = JSON.parse(
     read(path.join(root, "frontend/package.json")),
   ).version;
-  const { server, applicationId, buildNumber } = JSON.parse(read(file));
+  const { server, applicationId, buildNumber, updates } = JSON.parse(read(file));
   const url = origin(override ?? env.BEAR_PUBLIC_URL ?? server);
   if (
     !/^\d+\.\d+\.\d+$/.test(version) ||
@@ -77,7 +77,7 @@ export function config(file, env, override) {
     !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(applicationId)
   )
     throw Error("请检查客户端版本、构建号与应用标识");
-  return { server: url, applicationId, version, buildNumber };
+  return { server: url, updates: updates ? origin(updates) : url, applicationId, version, buildNumber };
 }
 export function setup() {
   process.chdir(root);
