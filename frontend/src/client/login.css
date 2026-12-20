@@ -1,0 +1,439 @@
+.loginPage {
+  height: 100dvh;
+  display: grid;
+  overflow: auto;
+  padding: 24px;
+  background: linear-gradient(135deg, var(--fill), var(--tint));
+  color: var(--ink);
+  font-size: 14px;
+}
+.loginCard {
+  margin: auto;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  width: min(896px, 100%);
+  min-height: 560px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow:
+    0 18px 70px #263e8014,
+    0 2px 9px #263e8007;
+  border: 1px solid var(--line);
+}
+.loginScene {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(#eff6ff, #cfdeff 65%, #4064d2);
+  color: #29457f;
+  text-align: center;
+}
+.loginScene div {
+  padding: 70px 14px 0;
+}
+.loginScene strong {
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  display: block;
+  margin-bottom: 10px;
+}
+.loginScene span {
+  font-size: 16px;
+  color: #536eaa;
+}
+.loginScene svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke-width: initial;
+}
+.loginCard form {
+  width: min(330px, 85%);
+  margin: auto;
+  padding: 42px 0;
+}
+.loginBrand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 650;
+  margin-bottom: 26px;
+  color: var(--blue);
+}
+.loginBrand img {
+  height: auto;
+  width: 34px;
+}
+.loginCard h1 {
+  font-size: 28px;
+  line-height: 1.35;
+}
+.loginCard p {
+  font-size: 14px;
+  color: var(--sub);
+  margin: 6px 0 22px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.loginCard .danger {
+  color: #e34f62;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.loginCard label {
+  display: block;
+  margin-top: 16px;
+  font-weight: 550;
+}
+.loginCard label span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+  color: var(--sub);
+  border-radius: 11px;
+}
+.loginCard label span:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--tint);
+  background: var(--surface);
+}
+.loginCard input {
+  height: 46px;
+  flex: 1;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.loginCard label button {
+  height: 44px;
+  width: 40px;
+  margin-right: -10px;
+}
+.loginCard summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 6px;
+  margin-top: 18px;
+  color: var(--sub);
+  font-size: 13px;
+  list-style: none;
+}
+.loginCard summary::-webkit-details-marker {
+  display: none;
+}
+.loginCard small {
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 53%;
+}
+.loginCard .enter,
+.loginCard .enter:hover:not(:disabled) {
+  font-size: 16px;
+  width: 100%;
+  background: var(--blue);
+  color: var(--accentInk);
+  font-weight: 600;
+  padding: 13px;
+  margin-top: 24px;
+  border-radius: 11px;
+  gap: 12px;
+}
+.loginCard .enter:hover {
+  filter: brightness(1.07);
+}
+.loginHelp summary {
+  justify-content: center;
+  color: var(--blue);
+}
+.loginHelp p {
+  font-size: 13px;
+  margin-bottom: 0;
+}
+.accountBox {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.accountBox b,
+.accountBox small {
+  overflow-wrap: anywhere;
+}
+.accountBox .accountName,
+.accountBox label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.accountBox button {
+  color: var(--blue);
+  flex-shrink: 0;
+  min-height: 36px;
+}
+.accountBox select {
+  background: var(--fill);
+  border-radius: 6px;
+  padding: 8px;
+  color: var(--ink);
+}
+.accountBox button.primary {
+  color: var(--accentInk);
+}
+@media (max-width: 760px) {
+  .loginPage {
+    background: linear-gradient(var(--tint), var(--surface) 42%);
+    padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  }
+  .loginCard {
+    display: block;
+    background: none;
+    border: none;
+    box-shadow: none;
+    min-height: 0;
+    width: min(368px, 100%);
+  }
+  .loginScene {
+    display: none;
+  }
+  .loginCard form {
+    width: 100%;
+    padding: 40px 0;
+  }
+  .loginBrand {
+    flex-direction: column;
+    gap: 10px;
+    font-size: 23px;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+  .loginBrand img {
+    width: 66px;
+  }
+  .loginCard h1 {
+    display: none;
+  }
+  .loginCard h1 + p {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+  .loginCard input {
+    font-size: 16px;
+    height: 50px;
+  }
+  .loginCard .enter {
+    margin-top: 30px;
+  }
+}
+@media (max-height: 630px) and (min-width: 761px) {
+  .loginPage {
+    padding: 12px;
+  }
+  .loginCard {
+    min-height: 0;
+  }
+  .loginCard form {
+    padding: 19px 0;
+  }
+  .loginBrand {
+    margin-bottom: 12px;
+  }
+  .loginScene div {
+    padding-top: 32px;
+  }
+}
+.loginCard input {
+  min-width: 0;
+}
+.loginCard form {
+  padding-block: 24px;
+}
+.loginCard .loginBrand {
+  margin-bottom: 14px;
+}
+.loginCard h1 + p {
+  margin-bottom: 16px;
+}
+.authTabs,
+.authOther {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.authTabs {
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 4px;
+}
+.authTabs button,
+.authOther button,
+.plans button {
+  flex: 1;
+  min-height: 38px;
+  border-radius: 9px;
+  font-weight: 550;
+  color: var(--sub);
+}
+.authTabs [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 2px 8px #243e7310;
+}
+.loginCard label .sendCode {
+  width: auto;
+  color: var(--blue);
+  font-size: 13px;
+  margin: 0;
+  white-space: nowrap;
+}
+.loginCard form > small {
+  display: block;
+  color: var(--sub);
+  margin-top: 10px;
+}
+.authOther {
+  margin-top: 18px;
+  gap: 4px;
+}
+.authOther button {
+  gap: 6px;
+  font-size: 13px;
+}
+.authOther i {
+  font-style: normal;
+  background: #131525;
+  border-radius: 8px;
+  color: white;
+  width: 24px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.authOther .wechat i,
+.plans .wechat {
+  background: #09865b;
+  color: white;
+}
+.authOther .alipay i,
+.plans .alipay {
+  background: #146bd7;
+  color: white;
+}
+.authOther [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.loginCard .socialHint {
+  margin: 24px 0 0;
+}
+.loginCard {
+  width: min(900px, 100%);
+  min-height: 542px;
+  border-radius: 22px;
+}
+.loginCard form {
+  padding-block: 36px;
+}
+.loginCard .loginBrand {
+  margin-bottom: 27px;
+}
+.loginCard h1 {
+  font-size: 27px;
+  letter-spacing: 0.02em;
+}
+.loginCard h1 + p {
+  margin-bottom: 22px;
+}
+.qrSwitch,
+.registerSwitch button,
+.pairBox button:not(.enter),
+.backAuth {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 36px;
+}
+.qrSwitch {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  background: var(--tint);
+  border-radius: 9px;
+  padding-inline: 10px;
+}
+.registerSwitch,
+.pairBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 14px;
+  margin-top: 12px;
+}
+.pairBox {
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+.pairBox small {
+  max-width: 245px;
+  white-space: normal;
+  line-height: 1.7;
+  margin: auto;
+}
+.pairBox b {
+  font-size: 28px;
+  color: var(--blue);
+  letter-spacing: 0.16em;
+}
+.pairBox > svg {
+  border-radius: 14px;
+  box-shadow: 0 3px 16px #20376d18;
+}
+.authOther {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.authOther i {
+  display: grid;
+  place-items: center;
+  height: 25px;
+  width: 25px;
+}
+.authOther i svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 760px) {
+  .loginCard {
+    min-height: 0;
+    max-width: 380px;
+  }
+  .loginCard h1 {
+    display: block;
+    text-align: center;
+    font-size: 21px;
+  }
+  .loginCard .loginBrand {
+    margin-bottom: 15px;
+  }
+  .loginCard .loginBrand img {
+    width: 54px;
+  }
+  .loginCard form {
+    padding-block: 24px;
+  }
+}

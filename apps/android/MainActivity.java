@@ -1,0 +1,112 @@
+package ltd.enas.bearlist;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.*;
+import android.widget.*;
+import android.graphics.Color;
+import java.io.IOException;
+import java.util.Locale;
+
+/** The app shell is packaged locally. Only API requests go to the configured origin. */
+public final class MainActivity extends Activity {
+    private WebView browser;
+    private Button retry;
+    private static final String HOME = Release.ORIGIN + "/app";
+    private static boolean own(Uri uri) {
+        return "https".equals(uri.getScheme()) && Uri.parse(HOME).getAuthority().equals(uri.getAuthority());
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(Color.WHITE);
+        browser = new WebView(this);
+        frame.addView(browser);
+        retry = new Button(this);
+        retry.setText("连接失败，点击重新打开小熊清单");
+        retry.setOnClickListener(v -> browser.loadUrl(HOME));
+        retry.setVisibility(View.GONE);
+        frame.addView(retry, new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER));
+        // Android 15 enforces edge-to-edge for target SDK 35.
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        setContentView(frame);
+        WebSettings s = browser.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString()+" BearListAndroid/"+Release.VERSION);
+        browser.setWebChromeClient(new WebChromeClient());
+        browser.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                retry.setVisibility(View.GONE);
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
+                if (req.isForMainFrame()) retry.setVisibility(View.VISIBLE);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if ("https".equals(u.getScheme())) return false;
+                if (req.isForMainFrame() && ("weixin".equals(u.getScheme()) || "alipays".equals(u.getScheme())
+                        || "snssdk1128".equals(u.getScheme()))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                    catch (android.content.ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "请先安装对应应用", Toast.LENGTH_SHORT).show();
+                    }
+                }
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!own(u) || !"GET".equals(req.getMethod())) return null;
+                String p = u.getPath();
+                if ("/app".equals(p)) p = "/index.html";
+                if (!p.matches("/(index[.]html|manifest[.]webmanifest|bear[.]svg|bear-(192|512)[.]png|assets/[a-zA-Z0-9._-]+)")) return null;
+                String ext = p.substring(p.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+                String mime;
+                switch (ext) {
+                    case "js": mime = "text/javascript"; break;
+                    case "css": mime = "text/css"; break;
+                    case "woff2": mime = "font/woff2"; break;
+                    case "svg": mime = "image/svg+xml"; break;
+                    case "png": mime = "image/png"; break;
+                    case "webmanifest": mime = "application/manifest+json"; break;
+                    default: mime = "text/html";
+                }
+                try {
+                    return new WebResourceResponse(mime, mime.startsWith("text/") ? "UTF-8" : null,
+                            getAssets().open(p.substring(1)));
+                } catch (IOException e) { return null; }
+            }
+        });
+        if (state == null || browser.restoreState(state) == null) browser.loadUrl(HOME);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        browser.saveState(state);
+        super.onSaveInstanceState(state);
+    }
+    @Override public void onBackPressed() {
+        if (browser.canGoBack()) browser.goBack(); else moveTaskToBack(true);
+    }
+    @Override public void onDestroy() {
+        browser.destroy();
+        super.onDestroy();
+    }
+}

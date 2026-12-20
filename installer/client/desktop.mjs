@@ -1,0 +1,69 @@
+import fs from "node:fs";
+import path from "node:path";
+import { hash, read, run, win } from "./lib.mjs";
+
+export function desktop(cfg, out) {
+  const os = win ? "windows" : process.platform;
+  const arch = process.arch === "x64" ? "amd64" : process.arch;
+  const ext = { windows: "msi", darwin: "pkg", linux: "deb" }[os];
+  if (!ext || !["amd64", "arm64"].includes(arch) || (win && arch !== "amd64"))
+    throw Error("当前桌面平台暂不支持打包");
+  const target = os + "-" + arch;
+  const base =
+    "BearList-" +
+    cfg.version +
+    "-" +
+    (os === "darwin" ? "macos" : os) +
+    "-" +
+    arch +
+    "." +
+    ext;
+  let binary;
+  if (win) {
+    fs.mkdirSync("build/installer", { recursive: true });
+    binary = "build/installer/BearList.exe";
+    run("go", ["run", "./tools/resources"]);
+    run("go", ["test", "-tags", "clientrelease", "./apps/desktop"]);
+    run("go", [
+      "build",
+      "-trimpath",
+      "-tags",
+      "clientrelease,desktop,production",
+      "-ldflags",
+      "-s -w -H windowsgui -X main.releaseCloudURL=" + cfg.server,
+      "-o",
+      binary,
+      "./apps/desktop",
+    ]);
+    const ps = process.env.BEAR_PWSH || "pwsh.exe";
+    const wix = process.env.BEAR_WIX ? ["-Wix", process.env.BEAR_WIX] : [];
+    run(ps, [
+      "-NoProfile",
+      "-File",
+      "installer/windows.ps1",
+      "-ReuseBuild",
+      ...wix,
+    ]);
+    run(ps, ["-NoProfile", "-File", "installer/verify-windows.ps1"]);
+  } else {
+    run("bash", ["build.sh", "--client-only"], {
+      env: { ...process.env, BEAR_RELEASE_ORIGIN: cfg.server },
+    });
+    binary = path.join(
+      "build",
+      target,
+      os === "linux" ? "bearlist" : "小熊清单社区版.app/Contents/MacOS/BearList",
+    );
+    run("bash", ["installer/unix.sh", "--reuse-build"]);
+  }
+  if (!fs.readFileSync(binary).includes(Buffer.from(cfg.server + "\0")))
+    throw Error("未在客户端中找到预置的服务地址");
+  const pkg = path.join(out, base);
+  fs.copyFileSync(path.join("build", base), pkg);
+  if (
+    read("build/" + base + ".sha256")
+      .split(/\s/)[0]
+      .toLowerCase() !== hash(pkg)
+  )
+    throw Error("安装包校验失败");
+}

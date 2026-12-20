@@ -1,0 +1,142 @@
+.phone .app {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.phone .phoneTabs {
+  display: none;
+}
+.phone button,
+.phone .pick {
+  touch-action: manipulation;
+}
+.phone .pencil,
+.phone .step .icon {
+  opacity: 1;
+}
+.phone .tick {
+  position: relative;
+}
+.phone .tick:before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.phone .dialog .line > input {
+  flex: 1 1 100%;
+}
+.phone .app.menu nav {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.phone .shade {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (max-width: 760px) {
+  .phone .app {
+    flex-direction: column;
+  }
+  .phone main {
+    min-height: 0;
+  }
+  .phone .editor {
+    flex: 1;
+    min-height: 0;
+  }
+  .phone .head {
+    min-height: 68px;
+  }
+  .phone .head > span {
+    display: block;
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .phone .head h1 {
+    font-size: 23px;
+  }
+  .phone .app:not(.detail) .phoneTabs {
+    flex: none;
+    display: flex;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    padding: 6px 3px 5px;
+    justify-content: space-evenly;
+  }
+  .phoneTabs button {
+    color: var(--sub);
+    font-size: 11px;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-height: 49px;
+  }
+  .phoneTabs svg {
+    width: 22px;
+    height: 22px;
+  }
+  .phoneTabs button[aria-current="page"] {
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .phoneTabs button[aria-current="page"] svg {
+    stroke-width: 2.2;
+  }
+  .phone .head .icon,
+  .phone .head .pick,
+  .phone .quick .pick,
+  .phone .quick button,
+  .phone .editor > .line .icon {
+    min-width: 37px;
+    height: 40px;
+  }
+  .phone .task {
+    min-height: 60px;
+    padding: 16px 4px;
+    gap: 11px;
+  }
+  .phone .task .copy {
+    font-size: 15px;
+  }
+  .phone .task .tick {
+    width: 19px;
+    height: 19px;
+  }
+  .phone .nav {
+    min-height: 44px;
+  }
+  .phone .links kbd,
+  .phone .search kbd {
+    display: none;
+  }
+  .phone .quick {
+    min-height: 50px;
+    padding: 0 5px;
+  }
+  .phone .quick #quick,
+  .phone .dialog input,
+  .phone .note,
+  .phone .search input {
+    font-size: 16px;
+  }
+  .phone .dialog {
+    width: min(95vw, 460px);
+    max-height: 85dvh;
+  }
+  .phone .toolsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .phone .dialog .line {
+    flex-wrap: wrap;
+  }
+  .phone .editor .editname textarea {
+    font-size: 18px;
+  }
+}
+@media (max-width: 360px) {
+  .phone .head > span {
+    display: none;
+  }
+  .phone main {
+    padding: 0 12px;
+  }
+}

@@ -1,0 +1,228 @@
+.widgetSwitches button {
+  width: 100%;
+  height: 43px;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 0 3px;
+}
+.widgetSwitches button i {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  background: var(--sub);
+  border-radius: 20px;
+  opacity: 0.65;
+}
+.widgetSwitches button i:after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.widgetSwitches button[aria-checked="true"] i {
+  justify-content: flex-end;
+  background: var(--blue);
+  opacity: 1;
+}
+.widgetSwitches p {
+  font-size: 12px;
+  color: var(--sub);
+}
+.widgetCal > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 3px;
+}
+.widgetCal input {
+  max-width: 120px;
+}
+.widgetCal > div + div button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+.widgetCal button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--blue);
+}
+.widgetCal button:after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.widgetCal button[data-event="true"]:after {
+  background: var(--blue);
+}
+.widgetMatrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  grid-template-rows: repeat(2, minmax(76px, 1fr));
+  height: 100%;
+}
+.widgetMatrix section {
+  background: var(--fill);
+  border-radius: 6px;
+  overflow: auto;
+  padding: 8px;
+  font-size: 0.85em;
+}
+.widgetMatrix section > b {
+  font-size: 12px;
+  color: var(--sub);
+}
+.widgetMatrix section .widgetrow {
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.widgetMatrix section .widgetrow small {
+  display: none;
+}
+.widgetMatrix section .widgetrow .rowPriority {
+  padding: 0;
+}
+.countRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.countRow div {
+  overflow-wrap: anywhere;
+}
+.countRow small {
+  display: block;
+}
+.countRow b {
+  color: var(--blue);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.dialog .proform input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+}
+.reminderLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 6px 0 18px;
+}
+.reminderLine > span {
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.timeTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.timeTrigger span {
+  text-align: left;
+  flex: 1;
+}
+.timeTrigger svg {
+  color: var(--sub);
+}
+.timeTrigger[aria-expanded="true"],
+.timeTrigger:hover:not(:disabled) {
+  border-color: var(--blue);
+}
+.timeShade {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+}
+.timePanel {
+  position: fixed;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 8px 36px #18234d26;
+  color: var(--ink);
+  padding: 14px;
+  width: 266px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  display: grid;
+  gap: 12px;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.timeTop,
+.timeParts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.timeTop button:not(.primary) {
+  color: var(--sub);
+}
+.timeParts {
+  justify-content: center;
+  gap: 10px;
+}
+.timeParts input {
+  background: var(--fill);
+  border-radius: 8px;
+  width: 75px;
+  height: 44px;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.timeParts input:focus {
+  outline: 1px solid var(--blue);
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.presets button {
+  background: var(--fill);
+  padding: 5px 0;
+  border-radius: 6px;
+}
+.presets button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.timePanel .primary {
+  margin: 0;
+  height: 32px;
+  padding: 0 18px;
+  width: auto;
+}
+.timePanel small {
+  color: var(--sub);
+}
