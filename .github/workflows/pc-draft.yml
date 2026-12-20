@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bearlist-app/website
-          ref: 05d5169200672fdae1f1fe55f75fff54ef183b59
+          ref: fe13f5af3dfeec6fc242ce9ede27210656787b2e
           path: website-cli
           persist-credentials: false
       - name: Build CLI with mirror configuration
