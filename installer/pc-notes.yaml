@@ -1,0 +1,20 @@
+windows-amd64: &desktop
+  version: 2.2.1
+  title: 桌面端同步和更新
+  changes:
+    - 优化多端同步，日常同步只传输变更记录。
+    - 支持从官网检查更新并校验安装包签名。
+    - 修复安装包归档目录被短暂占用时打包失败的问题。
+  features:
+    - 任务清单、子任务、优先级与重复提醒
+    - 日历、看板、四象限与时间线
+    - 习惯打卡、纪念日与桌面小组件
+    - 账号登录、多端同步与团队协作
+    - 主题切换、数据统计与更新检查
+  compatibility: Windows x64，安装前请备份本地数据。部分功能需要会员权限。
+darwin-arm64:
+  <<: *desktop
+  compatibility: 适用于 Apple 芯片的 Mac，macOS 13 及以上。此包尚未经过 Apple 公证。
+linux-amd64:
+  <<: *desktop
+  compatibility: 适用于 x86_64 的 Debian 或 Ubuntu 系统，需 GTK 3、WebKitGTK 4.1 和托盘支持。
