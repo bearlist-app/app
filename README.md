@@ -19,6 +19,8 @@ node installer/clients.mjs --targets desktop,pwa,ios-source
 
 GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。公开工作流不持有发布凭据。下载与更新请使用经签名和审核的官网发布包。
 
+使用本地 Cloud 测试程序检查 Windows、Chromium 和 WebKit 的同步与离线行为，步骤见[跨端验收](tests/跨端验收.md)。
+
 ## 开发流程
 
 从最新的 main 创建短期分支，使用 `codex/feat/功能名` 或 `codex/fix/修复名`。采用中文约定式提交，在拉取请求中说明变更、验证结果和发布影响。通过检查后合并，打包分支 `codex/release/desktop` 只同步已验证的提交。不要直接在主分支开发。
