@@ -17,7 +17,7 @@ out="build/$os-$arch"
 mkdir -p "$out"
 flags="-s -w"
 tags+=,clientrelease
-flags+=" -X main.releaseCloudURL=$BEAR_RELEASE_ORIGIN"
+flags+=" -X main.releaseCloudURL=$BEAR_RELEASE_ORIGIN -X main.releaseUpdateURL=$BEAR_UPDATE_ORIGIN"
 go test -tags "$tags" ./apps/desktop
 if [[ $os == linux ]]; then
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$out/bearlist" ./apps/desktop

@@ -4,7 +4,13 @@ on:
   push:
     branches: [main, codex/release/desktop]
     tags: ['v*']
+    paths-ignore: ['installer/pc-draft.json']
   workflow_dispatch:
+    inputs:
+      desktop_only:
+        description: 仅构建 Windows、macOS 和 Linux
+        type: boolean
+        default: true
 permissions:
   contents: read
   actions: read
@@ -17,20 +23,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: windows-2022, target: desktop, platform: windows-amd64}
-          - {runner: ubuntu-24.04, target: desktop, platform: linux-amd64}
-          - {runner: macos-15, target: desktop, platform: darwin-arm64}
-          - {runner: ubuntu-24.04, target: android, platform: android}
-          - {runner: macos-15, target: 'pwa,ios-source', platform: mobile}
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android","mobile"]') }}
+    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || (matrix.platform == 'darwin-arm64' || matrix.platform == 'mobile') && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 80
     defaults:
       run:
         shell: bash
         working-directory: .
     env:
-      TARGET: ${{ matrix.target }}
+      TARGET: ${{ matrix.platform == 'android' && 'android' || matrix.platform == 'mobile' && 'pwa,ios-source' || 'desktop' }}
       PLATFORM: ${{ matrix.platform }}
       RELEASE: 'false'
     steps:
@@ -88,7 +89,7 @@ jobs:
 
       - name: Check Windows signing configuration
         id: signing
-        if: matrix.platform == 'windows-amd64' && github.event_name == 'push' && github.ref == 'refs/heads/codex/release/desktop'
+        if: matrix.platform == 'windows-amd64' && github.event_name == 'push' && github.ref == 'refs/heads/codex/release/desktop' && vars.SIGNPATH_ENABLED == 'true'
         shell: pwsh
         env:
           ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}

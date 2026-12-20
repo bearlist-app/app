@@ -30,7 +30,7 @@ export function desktop(cfg, out) {
       "-tags",
       "clientrelease,desktop,production",
       "-ldflags",
-      "-s -w -H windowsgui -X main.releaseCloudURL=" + cfg.server,
+      `-s -w -H windowsgui -X main.releaseCloudURL=${cfg.server} -X main.releaseUpdateURL=${cfg.updates}`,
       "-o",
       binary,
       "./apps/desktop",
@@ -47,7 +47,7 @@ export function desktop(cfg, out) {
     run(ps, ["-NoProfile", "-File", "installer/verify-windows.ps1"]);
   } else {
     run("bash", ["build.sh", "--client-only"], {
-      env: { ...process.env, BEAR_RELEASE_ORIGIN: cfg.server },
+      env: { ...process.env, BEAR_RELEASE_ORIGIN: cfg.server, BEAR_UPDATE_ORIGIN: cfg.updates },
     });
     binary = path.join(
       "build",
@@ -56,8 +56,10 @@ export function desktop(cfg, out) {
     );
     run("bash", ["installer/unix.sh", "--reuse-build"]);
   }
-  if (!fs.readFileSync(binary).includes(Buffer.from(cfg.server + "\0")))
-    throw Error("未在客户端中找到预置的服务地址");
+  const contents = fs.readFileSync(binary);
+  for (const url of [cfg.server, cfg.updates])
+    if (!contents.includes(Buffer.from(url + "\0")))
+      throw Error("未在客户端中找到预置的服务地址");
   const pkg = path.join(out, base);
   fs.copyFileSync(path.join("build", base), pkg);
   if (

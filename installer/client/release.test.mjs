@@ -36,6 +36,8 @@ test("各端只从 BEAR_PUBLIC_URL 获取 Cloud 地址，不读取收款密钥",
   };
   const cfg = config(f, env);
   assert.equal(cfg.server, env.BEAR_PUBLIC_URL);
+  assert.equal(cfg.updates, JSON.parse(read(f)).updates);
+  assert.notEqual(cfg.updates, cfg.server);
   assert(!JSON.stringify(cfg).includes("test-never-embed"));
 });
 test("打包检查缺少地址时停止，成功时不在日志中输出地址", () => {

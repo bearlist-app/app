@@ -67,7 +67,7 @@ export function config(file, env) {
   const version = JSON.parse(
     read(path.join(root, "frontend/package.json")),
   ).version;
-  const { applicationId, buildNumber } = JSON.parse(read(file));
+  const { applicationId, buildNumber, updates } = JSON.parse(read(file));
   const address = env.BEAR_PUBLIC_URL?.trim();
   if (!address) throw Error("请在构建环境设置 BEAR_PUBLIC_URL");
   const url = origin(address);
@@ -79,7 +79,7 @@ export function config(file, env) {
     !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(applicationId)
   )
     throw Error("请检查客户端版本、构建号与应用标识");
-  return { server: url, applicationId, version, buildNumber };
+  return { server: url, updates: origin(updates), applicationId, version, buildNumber };
 }
 export function setup() {
   process.chdir(root);

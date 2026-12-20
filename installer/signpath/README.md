@@ -13,7 +13,7 @@
 
 ## 每次发布
 
-- PR、主分支、标签和手动运行仅做普通构建。Windows 任务会测试未签名包被拒绝。仅当推送到 `codex/release/desktop` 时才自动提交该次构建的 MSI，等待审批最多 30 分钟。缺少配置、审批拒绝、超时或验签失败时 Windows 发布任务失败。禁止将临时的 unsigned 产物用作下载包。
+- PR、主分支、标签和手动运行仅做普通构建。Windows 任务会测试未签名包被拒绝。基金会批准并配置完成后，将 Actions 变量 `SIGNPATH_ENABLED` 设为 `true`。启用前，桌面分支只生成未签名 MSI，须在官网草稿中注明。启用后，仅当推送到 `codex/release/desktop` 时才自动提交该次构建的 MSI，等待审批最多 30 分钟。启用后缺少配置、审批拒绝、超时或验签失败时 Windows 发布任务失败。禁止将临时的 unsigned 产物用作下载包。
 - 审批前对照提交、版本、工作流、构建日志与 SignPath 请求。核实后在 SignPath 批准。如有异常立即拒绝并检查令牌与项目授权。
 - 通过后检查返回文件名、MSI 和 EXE 的信任链、时间戳证书、发布者、相同证书指纹、版本和随包文档，重算 `clients.json` 和 `SHA256SUMS.txt`。后续更新清单签名应使用同一次成功运行的 `client-windows-amd64`。官网草稿仍需单独审核。
 - 本地验证可从仓库根目录运行 `pwsh -File installer/verify-windows.ps1`。验签需保留本次构建目录，并向脚本传入 `-Signed -PackagePath <返回的 MSI 路径>`。
