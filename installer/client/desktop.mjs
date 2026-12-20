@@ -59,7 +59,7 @@ export function desktop(cfg, out) {
   const contents = fs.readFileSync(binary);
   for (const url of [cfg.server, cfg.updates])
     if (!contents.includes(Buffer.from(url + "\0")))
-      throw Error("未在客户端中找到预置的服务地址 " + url);
+      throw Error("未在客户端中找到预置的服务地址");
   const pkg = path.join(out, base);
   fs.copyFileSync(path.join("build", base), pkg);
   if (

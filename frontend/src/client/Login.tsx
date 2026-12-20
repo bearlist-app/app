@@ -3,7 +3,7 @@ import {
   ArrowRight,
   QrCode,
   Smartphone,
-  ScanLine,
+  User,
   MessageCircle,
   Music2,
   Wallet,
@@ -12,7 +12,7 @@ import {
   LockKeyhole,
   UserRound,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { DesktopPairing, readPairLink } from "./Pairing";
 
 import { requestAccount, login } from "./store";
 import { mobile } from "../mobile/mobile";
@@ -212,17 +212,9 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [cooldown, tick] = useState(0);
-  const [qr, display] = useState<{
-    url: string;
-    secret: string;
-    code: string;
-  }>();
-  const [approve, confirm] = useState("");
   const [pair] = useState(() =>
     mobile
-      ? location.hash.match(/^#pair=([a-f0-9]{32})$/)?.[1] ||
-        sessionStorage.getItem("bear-pair") ||
-        ""
+      ? readPairLink(location.href) || sessionStorage.getItem("bear-pair") || ""
       : "",
   );
   const returning = useRef(false);
@@ -236,7 +228,6 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
     method(k);
     setCode("");
     setSecret("");
-    display(undefined);
   }
   function switchMode() {
     if (enroll) link(!bind);
@@ -268,13 +259,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
     await login("", data.user, data.password, original);
     if (pair) {
       sessionStorage.removeItem("bear-pair");
-      try {
-        const response = await requestAccount("", "member/approve", { pair });
-        confirm(response.code);
-        return;
-      } catch {
-        window.alert("扫码请求已过期，已在本机登录。");
-      }
+      history.replaceState(null, "", "/app#pair=" + pair);
     }
     await ready();
   }
@@ -321,36 +306,6 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
     const timer = setTimeout(() => tick(cooldown - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
-  useEffect(() => {
-    if (!qr) return;
-    let cancel = false,
-      timer = 0;
-    const poll = async () => {
-      try {
-        const r = await auth("poll", { secret: qr.secret });
-        if (cancel) return;
-        if (r.waiting) timer = window.setTimeout(poll, 2400);
-        else {
-          display(undefined);
-          await signedIn(r);
-        }
-      } catch (e) {
-        if (!cancel) {
-          display(undefined);
-          fail(message(e));
-        }
-      }
-    };
-    timer = window.setTimeout(poll, 2000);
-    return () => {
-      cancel = true;
-      clearTimeout(timer);
-    };
-  }, [qr]);
-  function scan() {
-    change("scan");
-    void action(async () => display(await auth("pair")));
-  }
   function start(k: string) {
     change(k);
     void action(async () => {
@@ -366,6 +321,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
   }
   function enter(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "scan") return;
     void action(async () => {
       if (social || mode === "sms") {
         await signedIn(
@@ -407,24 +363,20 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
       await signedIn({ user: user.trim(), password });
     });
   }
-  const title = approve
-    ? "确认登录电脑"
-    : enroll
-      ? "完成账号绑定"
-      : mode === "scan"
-        ? "手机扫码"
-        : signup
-          ? "创建小熊账号"
-          : "欢迎回来";
-  const caption = approve
-    ? "请核对电脑上的确认码，只授权你自己的设备。"
-    : enroll
-      ? "身份已验证。绑定已有账号可保留原有清单和账号数据。"
-      : pair
-        ? "登录或注册后，确认授权这台电脑。"
-        : signup
-          ? "设置账号和密码，在不同设备上使用同一份清单。"
-          : "登录账号，继续你的清单。";
+  const title = enroll
+    ? "完成账号绑定"
+    : mode === "scan"
+      ? "手机扫码"
+      : signup
+        ? "创建小熊账号"
+        : "欢迎回来";
+  const caption = enroll
+    ? "身份已验证。绑定已有账号可保留原有清单和账号数据。"
+    : pair
+      ? "请先登录，再决定是否允许电脑登录。"
+      : signup
+        ? "设置账号和密码，在不同设备上使用同一份清单。"
+        : "登录账号，继续你的清单。";
   return (
     <div className="loginPage">
       <section className="loginCard">
@@ -436,209 +388,164 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
             {opt.qr &&
               (!mobile || window.innerWidth >= 760) &&
               !enroll &&
-              !approve && (
+              !pair && (
                 <button
                   type="button"
                   className="qrSwitch"
                   disabled={busy}
-                  onClick={() =>
-                    mode === "scan" ? change("password") : scan()
-                  }
+                  onClick={() => change(mode === "scan" ? "password" : "scan")}
                 >
-                  <QrCode size={17} />
+                  {mode === "scan" ? <User size={17} /> : <QrCode size={17} />}
                   {mode === "scan" ? "账号登录" : "扫码登录"}
                 </button>
               )}
           </div>
           <h1>{title}</h1>
-          <p>{caption}</p>
-          {approve ? (
-            <div className="pairBox">
-              <b>{approve}</b>
-              <button
-                type="button"
-                className="enter"
-                disabled={busy}
-                onClick={() =>
-                  void action(async () => {
-                    await requestAccount("", "member/approve", {
-                      pair,
-                      code: approve,
-                    });
-                    await ready();
-                  })
-                }
-              >
-                确认登录
-              </button>
-              <button type="button" onClick={() => void ready()}>
-                仅在手机使用
-              </button>
-            </div>
+          {mode !== "scan" && <p>{caption}</p>}
+          {mode === "scan" ? (
+            <DesktopPairing signIn={signedIn} />
           ) : (
             <>
-              {mode === "scan" ? (
-                <div className="pairBox">
-                  {qr ? (
-                    <>
-                      <QRCodeSVG value={qr.url} size={184} marginSize={4} />
-                      <strong>确认码 {qr.code}</strong>
-                      <small>
-                        用手机相机扫码，可注册新账号或登录原账号。二维码 3
-                        分钟有效。
-                      </small>
-                    </>
-                  ) : (
-                    <ScanLine />
-                  )}
-                  <button type="button" disabled={busy} onClick={scan}>
-                    刷新二维码
-                  </button>
+              {!enroll && opt.sms && (
+                <div className="authTabs">
+                  {[
+                    ["password", signup ? "账号注册" : "密码登录"],
+                    ["sms", signup ? "短信注册" : "短信登录"],
+                  ].map(([k, t]) => (
+                    <button
+                      type="button"
+                      key={k}
+                      disabled={busy}
+                      aria-pressed={mode === k}
+                      onClick={() => change(k)}
+                    >
+                      {t}
+                    </button>
+                  ))}
                 </div>
+              )}
+              {mode === "password" ? (
+                <>
+                  <label>
+                    账号
+                    <span>
+                      <UserRound />
+                      <input
+                        required
+                        name="username"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={creating ? 32 : 100}
+                        placeholder={
+                          creating ? "设置 3 至 32 位账号" : "请输入账号"
+                        }
+                        value={user}
+                        onChange={(e) => setUser(e.target.value)}
+                      />
+                    </span>
+                  </label>
+                  <label>
+                    密码
+                    <span>
+                      <LockKeyhole />
+                      <input
+                        required
+                        name="password"
+                        type={visible ? "text" : "password"}
+                        autoComplete={
+                          creating ? "new-password" : "current-password"
+                        }
+                        minLength={creating ? 10 : 1}
+                        maxLength={creating ? 72 : 512}
+                        placeholder={
+                          creating ? "设置至少 10 位密码" : "请输入密码"
+                        }
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={visible ? "隐藏密码" : "显示密码"}
+                        onClick={() => reveal(!visible)}
+                      >
+                        {visible ? <EyeOff /> : <Eye />}
+                      </button>
+                    </span>
+                  </label>
+                </>
               ) : (
                 <>
-                  {!enroll && opt.sms && (
-                    <div className="authTabs">
-                      {[
-                        ["password", signup ? "账号注册" : "密码登录"],
-                        ["sms", signup ? "短信注册" : "短信登录"],
-                      ].map(([k, t]) => (
+                  {mode === "sms" ? (
+                    <label>
+                      手机号
+                      <span>
+                        <Smartphone />
+                        <input
+                          required
+                          autoComplete="tel-national"
+                          inputMode="tel"
+                          placeholder="请输入手机号码"
+                          maxLength={11}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                        />
+                      </span>
+                    </label>
+                  ) : (
+                    <p className="socialHint">
+                      请在浏览器完成授权，填入页面显示的验证码。
+                    </p>
+                  )}
+                  <label>
+                    验证码
+                    <span>
+                      <LockKeyhole />
+                      <input
+                        required
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        placeholder="6 位验证码"
+                        maxLength={6}
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                      />
+                      {mode === "sms" && (
                         <button
                           type="button"
-                          key={k}
-                          disabled={busy}
-                          aria-pressed={mode === k}
-                          onClick={() => change(k)}
+                          className="sendCode"
+                          disabled={busy || !!cooldown}
+                          onClick={() =>
+                            void action(async () => {
+                              await auth("sms", { phone });
+                              tick(60);
+                            })
+                          }
                         >
-                          {t}
+                          {cooldown ? cooldown + " 秒" : "获取验证码"}
                         </button>
-                      ))}
-                    </div>
-                  )}
-                  {mode === "password" ? (
-                    <>
-                      <label>
-                        账号
-                        <span>
-                          <UserRound />
-                          <input
-                            required
-                            name="username"
-                            autoComplete="username"
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            maxLength={creating ? 32 : 100}
-                            placeholder={
-                              creating ? "设置 3 至 32 位账号" : "请输入账号"
-                            }
-                            value={user}
-                            onChange={(e) => setUser(e.target.value)}
-                          />
-                        </span>
-                      </label>
-                      <label>
-                        密码
-                        <span>
-                          <LockKeyhole />
-                          <input
-                            required
-                            name="password"
-                            type={visible ? "text" : "password"}
-                            autoComplete={
-                              creating ? "new-password" : "current-password"
-                            }
-                            minLength={creating ? 10 : 1}
-                            maxLength={creating ? 72 : 512}
-                            placeholder={
-                              creating ? "设置至少 10 位密码" : "请输入密码"
-                            }
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            aria-label={visible ? "隐藏密码" : "显示密码"}
-                            onClick={() => reveal(!visible)}
-                          >
-                            {visible ? <EyeOff /> : <Eye />}
-                          </button>
-                        </span>
-                      </label>
-                    </>
-                  ) : (
-                    <>
-                      {mode === "sms" ? (
-                        <label>
-                          手机号
-                          <span>
-                            <Smartphone />
-                            <input
-                              required
-                              autoComplete="tel-national"
-                              inputMode="tel"
-                              placeholder="请输入手机号码"
-                              maxLength={11}
-                              value={phone}
-                              onChange={(e) => setPhone(e.target.value)}
-                            />
-                          </span>
-                        </label>
-                      ) : (
-                        <p className="socialHint">
-                          请在浏览器完成授权，填入页面显示的验证码。
-                        </p>
                       )}
-                      <label>
-                        验证码
-                        <span>
-                          <LockKeyhole />
-                          <input
-                            required
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            pattern="[0-9]{6}"
-                            placeholder="6 位验证码"
-                            maxLength={6}
-                            value={code}
-                            onChange={(e) => setCode(e.target.value)}
-                          />
-                          {mode === "sms" && (
-                            <button
-                              type="button"
-                              className="sendCode"
-                              disabled={busy || !!cooldown}
-                              onClick={() =>
-                                void action(async () => {
-                                  await auth("sms", { phone });
-                                  tick(60);
-                                })
-                              }
-                            >
-                              {cooldown ? cooldown + " 秒" : "获取验证码"}
-                            </button>
-                          )}
-                        </span>
-                      </label>
-                    </>
-                  )}
-                  <button
-                    className="enter"
-                    type="submit"
-                    disabled={busy || (social && !secret)}
-                  >
-                    {busy
-                      ? "请稍候…"
-                      : bind
-                        ? "验证并绑定"
-                        : creating && mode === "password"
-                          ? "注册并登录"
-                          : mode === "password"
-                            ? "登录"
-                            : "验证并继续"}
-                    <ArrowRight />
-                  </button>
+                    </span>
+                  </label>
                 </>
               )}
+              <button
+                className="enter"
+                type="submit"
+                disabled={busy || (social && !secret)}
+              >
+                {busy
+                  ? "请稍候…"
+                  : bind
+                    ? "验证并绑定"
+                    : creating && mode === "password"
+                      ? "注册并登录"
+                      : mode === "password"
+                        ? "登录"
+                        : "验证并继续"}
+                <ArrowRight />
+              </button>
               {opt.signup && (
                 <div className="registerSwitch">
                   {creating ? "已有账号？" : "还没有账号？"}
@@ -667,7 +574,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
                   返回登录
                 </button>
               )}
-              {!enroll && mode !== "scan" && providers.length > 0 && (
+              {!enroll && providers.length > 0 && (
                 <div className="authOther">
                   {providers.map(([k, t]) => (
                     <button

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>用于扫描小熊清单电脑登录二维码，确认后才会授权登录。</string>
 	<key>BearServer</key>
 	<string>__BEAR_ORIGIN__</string>
 	<key>CFBundleDevelopmentRegion</key>
