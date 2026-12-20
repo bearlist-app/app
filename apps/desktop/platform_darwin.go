@@ -2,7 +2,7 @@ package main
 
 /*
 #cgo CFLAGS: -fblocks -x objective-c
-#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics
+#cgo LDFLAGS: -framework Cocoa -framework CoreGraphics -framework UniformTypeIdentifiers
 #import <Cocoa/Cocoa.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <dispatch/dispatch.h>
