@@ -2,7 +2,7 @@ name: PC 安装包上传官网草稿
 on:
   push:
     branches: [codex/release/pc-drafts]
-    paths: ['installer/pc-draft.json']
+    paths: ['installer/pc-draft.json', '.github/workflows/pc-draft.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bearlist-app/website
-          ref: 0fd572d3b9a9f14012b07e4033632d349d1897cd
+          ref: d995cf687eb884d71a0d8c7a2ef560f3d51cc9c1
           path: website-cli
           persist-credentials: false
       - name: Build CLI with mirror configuration
@@ -40,7 +40,7 @@ jobs:
         run: |
           python3 installer/pc_release.py verify --out "$RUNNER_TEMP/pc" --cli "$RUNNER_TEMP/bearlist"
           (cd "$RUNNER_TEMP/pc" && sha256sum -c SHA256SUMS.txt)
-      - name: Submit one draft with the official CLI
+      - name: Upload to the website using the official CLI (draft only)
         env:
           BEAR_RELEASE_URL: https://bearlist.tencent.enas.ltd/api/releases
           BEAR_RELEASE_TOKEN: ${{ secrets.BEAR_CLI_KEY }}

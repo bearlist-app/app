@@ -34,4 +34,4 @@ python3 installer/pc_release.py sign --run "$RUN_ID" --commit "$APP_SHA" --signe
 
 脚本核对仓库、分支、提交、工作流、归档摘要、平台、版本、构建号和服务地址。可使用 --cache 指向提前下载的三份 GitHub 原始 ZIP，文件名采用各自的产物名加 .zip。脚本将生成三个安装包、更新签名和合并清单，通过官网 CLI 预检后才会写入 installer/pc-draft.json。该请求只包含公开的构建编号、提交号和签名清单。
 
-4. 在 `codex/release/pc-drafts` 合入已审核的发布工具和版本说明，仅提交生成的 installer/pc-draft.json 并推送。工作流从指定构建重新下载产物，使用锁定的官网 CLI 校验并以 --draft 上传。仅最后的上传步骤使用 BEAR_CLI_KEY。上传后自动查询任务状态。失败时修正配置，再重跑同一任务。发版人核对平台、版本和兼容性后，在官网后台确认上线。不要把安装包或密钥提交到 Git。
+4. 在 `codex/release/pc-drafts` 合入已审核的发布工具和版本说明，提交生成的 installer/pc-draft.json 并推送。此分支更新该文件或 pc-draft.yml 都会触发草稿任务。工作流从指定构建重新下载产物，使用固定版本的官网 CLI 校验并以 --draft 分片上传到官网。构建机只向官网提交安装包，拒绝外部上传地址和重定向。仅最后的上传步骤使用 BEAR_CLI_KEY。上传后自动查询任务状态。失败时修正配置，再重跑同一任务。发版人核对平台、版本和兼容性后，在官网后台确认上线。不要把安装包或密钥提交到 Git。
