@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bearlist-app/website
-          ref: fe13f5af3dfeec6fc242ce9ede27210656787b2e
+          ref: 4c46c5c7758d83099bc15a3c1b7540e5548b2729
           path: website-cli
           persist-credentials: false
       - name: Build CLI with mirror configuration
@@ -47,9 +47,15 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$BEAR_RELEASE_TOKEN" || { echo "Missing BEAR_CLI_KEY"; exit 1; }
+          resume=()
+          previous=$(jq -er '.resume // ""' installer/pc-draft.json)
+          if [[ -n "$previous" ]]; then
+            [[ "$previous" =~ ^[a-f0-9]{64}$ ]]
+            resume=(--resume "$previous")
+          fi
           cd "$RUNNER_TEMP/pc"
           "$RUNNER_TEMP/bearlist" release publish --manifest clients.json --notes notes.yaml \
-            --target windows-amd64,darwin-arm64,linux-amd64 --draft | tee "$RUNNER_TEMP/result"
+            --target windows-amd64,darwin-arm64,linux-amd64 --draft "${resume[@]}" | tee "$RUNNER_TEMP/result"
           task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
           [[ "$task" =~ ^[a-f0-9]{64}$ ]]
           state=$("$RUNNER_TEMP/bearlist" release status "$task")
