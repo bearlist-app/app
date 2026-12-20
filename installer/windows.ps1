@@ -14,6 +14,8 @@ if (!$ReuseBuild){
     Assert-InstallerStep
     return
 }
+node installer/windows-notices.mjs
+Assert-InstallerStep
 $out="build/BearList-$version-windows-amd64.msi"
 & "$Wix\candle.exe" -nologo -arch x64 "-dVersion=$version" -out build/installer/BearList.wixobj installer/BearList.wxs
 Assert-InstallerStep

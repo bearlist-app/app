@@ -37,7 +37,9 @@ function sdk() {
         "2",
         "--proto",
         "=https",
-        "https://mirrors.cloud.tencent.com/AndroidSDK/" + name,
+        (env.BEAR_BUILD_REGION === "global"
+          ? "https://dl.google.com/android/repository/"
+          : "https://mirrors.cloud.tencent.com/AndroidSDK/") + name,
         "-o",
         file,
       ]);
