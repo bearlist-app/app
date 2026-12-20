@@ -218,6 +218,42 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
       : "",
   );
   const returning = useRef(false);
+  // Only refresh a pristine login page. Never interrupt a scan, sign-in or editor.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!mobile || !("serviceWorker" in navigator) || pair || location.hash)
+      return;
+    const refresh = (event: MessageEvent) => {
+      const entry = document.querySelector<HTMLScriptElement>(
+        'script[type="module"][src]',
+      );
+      if (
+        event.source !== navigator.serviceWorker.controller ||
+        event.data?.type !== "bear-app-ready" ||
+        !entry ||
+        touched.current ||
+        !Array.isArray(event.data.files) ||
+        (event.data.files.includes(new URL(entry.src).pathname) &&
+          Array.from(
+            document.querySelectorAll<HTMLLinkElement>(
+              'link[rel="stylesheet"]',
+            ),
+          ).every((link) =>
+            event.data.files.includes(new URL(link.href).pathname),
+          ))
+      )
+        return;
+      if (
+        !Array.from(
+          document.querySelectorAll<HTMLInputElement>(".loginCard input"),
+        ).some((input) => input.value)
+      )
+        location.reload();
+    };
+    navigator.serviceWorker.addEventListener("message", refresh);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", refresh);
+  }, [pair]);
   const creating = signup && !bind;
   const social = Object.hasOwn(methods, mode);
   const providers = Object.entries(methods).filter(([k]) => opt[k]);
@@ -381,7 +417,15 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
     <div className="loginPage">
       <section className="loginCard">
         <Scene />
-        <form onSubmit={enter}>
+        <form
+          onSubmit={enter}
+          onInputCapture={() => {
+            touched.current = true;
+          }}
+          onClickCapture={() => {
+            touched.current = true;
+          }}
+        >
           <div className="loginBrand">
             <img src="/bear-192.png" width="34" height="34" alt="" />
             小熊清单

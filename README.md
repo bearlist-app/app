@@ -12,6 +12,14 @@ Windows 安装包附带 LICENSE.txt、THIRD-PARTY-NOTICES.txt 与 PRIVACY.md。�
 
 电脑选择「扫码登录」，在已登录的手机端点击右上角「扫一扫」或「更多 → 扫一扫」。扫描后核对账号和设备，在手机上确认或取消。确认后电脑自动登录。二维码三分钟内有效，刷新后旧码失效。仅扫描自己电脑显示的登录二维码。相机画面只在手机本地识别。
 
+## 网页离线更新
+
+联网打开 `/app` 时优先获取最新页面。恢复联网、重新回到页面或前台使用期间会检查更新。新版入口、样式、脚本与图标全部通过校验后自动接管。空闲登录页会刷新，有输入或已进入清单的页面会保留当前操作，下次打开时使用新版。
+
+断网、请求超时或服务暂时不可用时回退到最近完整安装的页面。首次使用需联网。清单和离线登录信息由原有本地存储管理，更新只清理本应用的旧页面缓存。登录、同步和管理接口不写入缓存。
+
+在 `frontend` 执行 `npm ci` 和 `npm run build:client` 后，回到仓库根目录，在已安装 Playwright 和 Chromium 的环境中运行 `node tests/service-worker.cjs`。可用 `BEAR_PREVIOUS_DIST` 指向旧版本构建目录的绝对路径，额外验证跨版本接管。
+
 ## 构建与测试
 
 GitHub 构建机比较国内和海外 npm 的同一文件下载速度，按结果选择 Node.js、npm 和 Go 的下载源。测速无结果时 GitHub 默认使用官方海外源，其他环境默认国内源。Linux 依赖独立比较 Ubuntu 官方镜像与国内镜像，保留 APT 签名校验。
@@ -27,7 +35,7 @@ node installer/clients.mjs --targets desktop,pwa,ios-source
 
 桌面入口在 apps/desktop，移动端原生工程在 apps/android 与 apps/ios，界面在 frontend/src，增量同步在 frontend/src/client/delta.ts。首次同步获取快照，随后只发送变更记录，版本失效后重新合并。清单和附件请勿提交至仓库。
 
-GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。公开工作流不持有发布凭据。下载与更新请使用经签名和审核的官网发布包。
+GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。普通打包步骤不使用官网发布凭据。下载与更新请使用经签名和审核的官网发布包。
 
 使用本地 Cloud 测试程序检查 Windows、Chromium 和 WebKit 的同步与离线行为，步骤见[跨端验收](tests/跨端验收.md)。
 
@@ -36,3 +44,18 @@ GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包�
 从最新的 main 创建短期分支，使用 `codex/feat/功能名` 或 `codex/fix/修复名`。采用中文约定式提交，在拉取请求中说明变更、验证结果和发布影响。通过检查后合并，打包分支 `codex/release/desktop` 只同步已验证的提交。不要直接在主分支开发。
 
 打包会核对各平台文件及 SHA-256 摘要。macOS 构建机解压交付的 Xcode 工程，使用 iOS 设备 SDK 编译 arm64 应用。此检查不需要证书。IPA 导出另需 Apple 团队、证书与描述文件。
+
+## PC 安装包与官网草稿
+
+1. 在 app 仓库配置 Actions Secrets。BEAR_PUBLIC_URL 是独立 Cloud 的 HTTPS 根地址，最终会内置到应用中，不能包含凭据。BEAR_CLI_KEY 使用官网生成的全部平台、仅草稿令牌。桌面签名种子仅由受信任的签名环境持有。
+2. 检查 frontend/package.json、锁文件、macOS Info.plist、installer/clients.json 的构建号和 installer/pc-notes.yaml 中的版本。三个平台共用一个版本号，在各自的 title、changes、compatibility 中分别写明本平台的更新和兼容性，features 可复用通用功能清单。经测试后将本次提交同步至 `codex/release/desktop`。该分支自动构建 Windows x64、macOS arm64 和 Linux x64，检查 Cloud 和安装包摘要。等待同一次构建全部成功。
+3. 在审核过的源码目录用 Python 3.10 以上运行以下命令。先加载 tools/mirrors.sh 或 tools/mirrors.ps1，再通过可信的本机凭据管理器向 GH_TOKEN 提供 GitHub Actions 只读令牌。CLI 从官网仓库的 cmd/bearlist 编译。Windows 下可使用对应的 exe。签名种子放在仓库之外。
+
+~~~sh
+go build -o build/sign-update ./tools/release
+python3 installer/pc_release.py sign --run "$RUN_ID" --commit "$APP_SHA" --signer build/sign-update --key "$SIGNING_KEY_PATH" --out "build/pc-$RUN_ID" --cli "$CLI_PATH"
+~~~
+
+脚本核对仓库、分支、提交、工作流、归档摘要、平台、版本、构建号和服务地址。可使用 --cache 指向提前下载的三份 GitHub 原始 ZIP，文件名采用各自的产物名加 .zip。脚本将生成三个安装包、更新签名和合并清单，通过官网 CLI 预检后才会写入 installer/pc-draft.json。该请求只包含公开的构建编号、提交号和签名清单。
+
+4. 在 `codex/release/pc-drafts` 合入已审核的发布工具和版本说明，提交生成的 installer/pc-draft.json 并推送。此分支更新该文件或 pc-draft.yml 都会触发草稿任务。工作流从指定构建重新下载产物，使用固定版本的官网 CLI 校验并以 --draft 分片上传到官网。构建机只向官网提交安装包，拒绝外部上传地址和重定向。仅最后的上传步骤使用 BEAR_CLI_KEY。上传后自动查询任务状态。如果所有平台已显示「官网已接收」，但最后提交中断，可在一小时内给 installer/pc-draft.json 增加 resume 字段，值为官网任务号，推送后只核对并续交原任务。若尚未传完或已过期，请去掉该字段重新上传。新一轮签名会生成不含 resume 的请求。发版人核对平台、版本和兼容性后，在官网后台一次确认整批上线。不要把安装包或密钥提交到 Git。

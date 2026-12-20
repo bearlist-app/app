@@ -89,7 +89,7 @@ jobs:
 
       - name: Check Windows signing configuration
         id: signing
-        if: matrix.platform == 'windows-amd64' && github.event_name == 'push' && github.ref == 'refs/heads/codex/release/desktop'
+        if: matrix.platform == 'windows-amd64' && github.event_name == 'push' && github.ref == 'refs/heads/codex/release/desktop' && vars.SIGNPATH_ENABLED == 'true'
         shell: pwsh
         env:
           ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
