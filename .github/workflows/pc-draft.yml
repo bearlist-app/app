@@ -47,17 +47,26 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$BEAR_RELEASE_TOKEN" || { echo "Missing BEAR_CLI_KEY"; exit 1; }
+          cli="$RUNNER_TEMP/bearlist"
+          task=$(jq -er '.resume // ""' installer/pc-draft.json)
           resume=()
-          previous=$(jq -er '.resume // ""' installer/pc-draft.json)
-          if [[ -n "$previous" ]]; then
-            [[ "$previous" =~ ^[a-f0-9]{64}$ ]]
-            resume=(--resume "$previous")
+          if [[ -n "$task" ]]; then
+            [[ "$task" =~ ^[a-f0-9]{64}$ ]]
+            state=$("$cli" release status "$task")
+            if [[ "$state" == "$task published "* ]]; then
+              echo "原任务已由官网发布，跳过重复提交。" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            resume=(--resume "$task")
           fi
           cd "$RUNNER_TEMP/pc"
-          "$RUNNER_TEMP/bearlist" release publish --manifest clients.json --notes notes.yaml \
+          "$cli" release publish --manifest clients.json --notes notes.yaml \
             --target windows-amd64,darwin-arm64,linux-amd64 --draft "${resume[@]}" | tee "$RUNNER_TEMP/result"
           task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
           [[ "$task" =~ ^[a-f0-9]{64}$ ]]
-          state=$("$RUNNER_TEMP/bearlist" release status "$task")
-          [[ "$state" == "$task draft "* ]] || { echo "Unexpected release status"; exit 1; }
-          echo "三端安装包已保存为官网草稿，等待后台确认。" >> "$GITHUB_STEP_SUMMARY"
+          state=$("$cli" release status "$task")
+          case "$state" in
+            "$task draft "*) echo "官网已保存三端安装包草稿，等待后台确认。" ;;
+            "$task published "*) echo "官网已接收该批次，后台已发布。" ;;
+            *) echo "::error::官网尚未确认接收草稿"; exit 1 ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"

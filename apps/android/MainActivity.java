@@ -16,6 +16,25 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private WebView browser;
     private Button retry;
+    private PermissionRequest cameraRequest;
+    private static final int SCAN_CAMERA = 42;
+    private static final String CAMERA = android.Manifest.permission.CAMERA;
+    private boolean trustedScanner(PermissionRequest request) {
+        String url = browser.getUrl();
+        return url != null && own(Uri.parse(url)) && "/app".equals(Uri.parse(url).getPath())
+                && own(request.getOrigin()) && request.getResources().length == 1
+                && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0]);
+    }
+
+    @Override public void onRequestPermissionsResult(int id, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(id, permissions, results);
+        if (id != SCAN_CAMERA || cameraRequest == null) return;
+        PermissionRequest request = cameraRequest;
+        cameraRequest = null;
+        if (results.length == 1 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && trustedScanner(request)) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else request.deny();
+    }
     private static final String HOME = Release.ORIGIN + "/app";
     private static boolean own(Uri uri) {
         return "https".equals(uri.getScheme()) && Uri.parse(HOME).getAuthority().equals(uri.getAuthority());
@@ -52,7 +71,21 @@ public final class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString()+" BearListAndroid/"+Release.VERSION);
-        browser.setWebChromeClient(new WebChromeClient());
+        browser.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                if (!trustedScanner(request) || cameraRequest != null) {
+                    request.deny();
+                } else if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    cameraRequest = request;
+                    requestPermissions(new String[]{CAMERA}, SCAN_CAMERA);
+                }
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == cameraRequest) cameraRequest = null;
+            }
+        });
         browser.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 retry.setVisibility(View.GONE);
