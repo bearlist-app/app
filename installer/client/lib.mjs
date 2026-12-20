@@ -83,10 +83,14 @@ export function config(file, env) {
 }
 export function setup() {
   process.chdir(root);
+  // CI exports its measured region before invoking nested packaging tools.
+  const global = process.env.BEAR_BUILD_REGION === "global" ||
+    (!process.env.BEAR_BUILD_REGION && process.env.GITHUB_ACTIONS === "true");
   for (const line of read("tools/mirrors.sh").split(/\r?\n/)) {
-    const m = line.match(/^export ([A-Z_]+)='([^']+)'$/);
-    if (m) process.env[m[1]] = m[2];
+    const m = line.trimStart().match(/^export ([A-Z_]+)='([^']+)'$/);
+    if (m && (global || !line.startsWith(" "))) process.env[m[1]] = m[2];
   }
+  if (global) delete process.env.PLAYWRIGHT_DOWNLOAD_HOST;
   if (win && fs.existsSync(".tools/go/bin/go.exe")) {
     process.env.PATH = path.resolve(".tools/go/bin") + ";" + process.env.PATH;
     process.env.GOCACHE = path.resolve(".tools/cache");
