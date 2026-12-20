@@ -47,16 +47,9 @@ jobs:
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           if [[ "$TARGET" == desktop ]]; then test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"; fi
-      - if: matrix.platform == 'linux-amd64'
-        run: |
-          list="$(mktemp --suffix=.list)"
-          for suite in noble noble-updates noble-security; do
-            echo "deb https://mirrors.aliyun.com/ubuntu/ $suite main universe restricted multiverse" >> "$list"
-          done
-          chmod 644 "$list"
-          opts=(-o "Dir::Etc::sourcelist=$list" -o "Dir::Etc::sourceparts=-")
-          sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
+      - name: Install Linux dependencies from domestic mirrors
+        if: matrix.platform == 'linux-amd64'
+        run: bash tools/ci-linux-deps.sh
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
