@@ -1,9 +1,8 @@
-name: 官网发布 PC 三端 2.2.2
+name: PC 三端 2.2.2 上传官网草稿
 on:
   push:
     branches: [codex/release/pc-222]
     paths: ['installer/pc-draft.json', '.github/workflows/pc-222.yml']
-
 permissions:
   contents: read
   actions: read
@@ -11,7 +10,7 @@ concurrency:
   group: website-pc-draft
   cancel-in-progress: false
 jobs:
-  publish:
+  draft:
     if: github.repository == 'bearlist-app/app' && github.ref == 'refs/heads/codex/release/pc-222'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -34,41 +33,39 @@ jobs:
           export GOTOOLCHAIN="go$(awk '/^go / {print $2;exit}' go.mod)"
           go test ./cmd/bearlist ./internal/pub
           go build -trimpath -o "$RUNNER_TEMP/bearlist" ./cmd/bearlist
-      - name: Verify all three original desktop archives and update signatures
+      - name: Verify original Actions artifacts and desktop signatures
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -B installer/pc_release.py verify --out "$RUNNER_TEMP/pc" --cli "$RUNNER_TEMP/bearlist"
+          python3 installer/pc_release.py verify --out "$RUNNER_TEMP/pc" --cli "$RUNNER_TEMP/bearlist"
           (cd "$RUNNER_TEMP/pc" && sha256sum -c SHA256SUMS.txt)
-          cd "$RUNNER_TEMP/pc"
-          "$RUNNER_TEMP/bearlist" release publish --manifest clients.json --notes notes.yaml --target windows-amd64,darwin-arm64,linux-amd64 --dry-run
-      - name: Publish 2.2.2 via website CLI and verify status
+      - name: Upload to the website using the official CLI (draft only)
         env:
           BEAR_RELEASE_URL: https://bearlist.tencent.enas.ltd/api/releases
           BEAR_RELEASE_TOKEN: ${{ secrets.BEAR_CLI_KEY }}
         run: |
           set -euo pipefail
           test -n "$BEAR_RELEASE_TOKEN" || { echo "Missing BEAR_CLI_KEY"; exit 1; }
-          cd "$RUNNER_TEMP/pc"
           cli="$RUNNER_TEMP/bearlist"
-          args=(release publish --manifest clients.json --notes notes.yaml --target windows-amd64,darwin-arm64,linux-amd64)
-          if ! "$cli" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/result"; then
-            grep -qF '令牌只能提交草稿' "$RUNNER_TEMP/result" || exit 1
-            task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
+          task=$(jq -er '.resume // ""' installer/pc-draft.json)
+          resume=()
+          if [[ -n "$task" ]]; then
             [[ "$task" =~ ^[a-f0-9]{64}$ ]]
-            "$cli" "${args[@]}" --draft --resume "$task"
+            state=$("$cli" release status "$task")
+            if [[ "$state" == "$task published "* ]]; then
+              echo "原任务已由官网发布，跳过重复提交。" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            resume=(--resume "$task")
           fi
+          cd "$RUNNER_TEMP/pc"
+          "$cli" release publish --manifest clients.json --notes notes.yaml \
+            --target windows-amd64,darwin-arm64,linux-amd64 --draft "${resume[@]}" | tee "$RUNNER_TEMP/result"
           task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
           [[ "$task" =~ ^[a-f0-9]{64}$ ]]
           state=$("$cli" release status "$task")
-          echo "$state"
-          if [[ "$state" == "$task draft "* ]]; then
-            echo "::error::官网已接收 Windows、macOS 和 Linux 2.2.2 草稿，需后台确认发布。"
-            exit 1
-          fi
-          [[ "$state" == "$task published "* ]]
-          for platform in windows-amd64 darwin-arm64 linux-amd64; do
-            curl --fail --silent --show-error --retry 3 "https://bearlist.tencent.enas.ltd/updates/$platform.json" > current.json
-            jq -e --slurpfile signed "$platform.json" '. == $signed[0]' current.json
-          done
-          echo '官网已发布 Windows x64、macOS arm64 和 Linux x64 2.2.2，更新清单通过核验。' >> "$GITHUB_STEP_SUMMARY"
+          case "$state" in
+            "$task draft "*) echo "官网已保存三端安装包草稿，等待后台确认。" ;;
+            "$task published "*) echo "官网已接收该批次，后台已发布。" ;;
+            *) echo "::error::官网尚未确认接收草稿"; exit 1 ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
