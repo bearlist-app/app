@@ -4,7 +4,16 @@ source ./tools/mirrors.sh
 
 # Bootstrap the pinned Go toolchain through the checked module proxy.
 version=$(awk '/^go / { print $2; exit }' go.mod)
-goroot=$(GOTOOLCHAIN="go$version" go env GOROOT | tr -d '\r')
+if [[ $RUNNER_OS == macOS && $RUNNER_ARCH == ARM64 ]] && ! command -v go >/dev/null; then
+  [[ "$version" == "1.27.5" ]] || { echo "请先更新 macOS Go 校验值"; exit 1; }
+  dir=$(mktemp -d)
+  curl -fsSL --proto '=https' --retry 3 "https://mirrors.aliyun.com/golang/go$version.darwin-arm64.tar.gz" -o "$dir/go.tgz"
+  echo "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0  $dir/go.tgz" | shasum -a 256 -c -
+  tar -xzf "$dir/go.tgz" -C "$dir"
+  goroot="$dir/go"
+else
+  goroot=$(GOTOOLCHAIN="go$version" go env GOROOT | tr -d '\r')
+fi
 case "$RUNNER_OS" in
   Windows) echo "$goroot\\bin" >> "$GITHUB_PATH"; os=win; ext=zip ;;
   macOS) echo "$goroot/bin" >> "$GITHUB_PATH"; os=darwin; ext=tar.gz ;;
@@ -32,7 +41,7 @@ else
   shasum -a 256 -c checksum
 fi
 if [[ $os == win ]]; then
-  unzip -q "$archive"
+  ARCHIVE="$archive" pwsh.exe -NoProfile -Command 'Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath .'
   cygpath -w "$work/$name" >> "$GITHUB_PATH"
 else
   tar xzf "$archive"

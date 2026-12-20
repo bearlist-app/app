@@ -65,7 +65,7 @@ jobs:
         run: |
           source tools/mirrors.sh
           (cd frontend && npm ci && npm run build:client)
-          go test -tags clientrelease,webkit2_41 ./...
+          if [[ $TARGET == desktop ]]; then go test -tags clientrelease,webkit2_41 ./...; fi
           if [[ "$TARGET" != android ]]; then
             node installer/clients.mjs --reuse-web --targets "$TARGET"
           elif [[ "$RELEASE" != true ]]; then
