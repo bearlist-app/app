@@ -24,18 +24,33 @@ test("发布地址规范化并拒绝不安全或含路径的目标", () => {
     assert.throws(() => origin(candidate), candidate);
   }
 });
-test("各端共享配置，命令行优先，不读取收款密钥", () => {
+test("各端只从 BEAR_PUBLIC_URL 获取 Cloud 地址，不读取收款密钥", () => {
   const f = path.join(root, "installer/clients.json");
-  const defaultCfg = JSON.parse(read(f));
-  assert.equal(config(f, {}).server, defaultCfg.server);
+  assert(!Object.hasOwn(JSON.parse(read(f)), "server"));
+  assert.throws(() => config(f, {}), /BEAR_PUBLIC_URL/);
+  assert.throws(() => config(f, { BEAR_PUBLIC_URL: " " }), /BEAR_PUBLIC_URL/);
+  assert.throws(() => config(f, { BEAR_PUBLIC_URL: "http://invalid.test" }));
   const env = {
     BEAR_PUBLIC_URL: "https://env.example",
     BEAR_WXPAY_API_KEY: "test-never-embed",
   };
-  assert.equal(config(f, env).server, env.BEAR_PUBLIC_URL);
-  const cfg = config(f, env, "https://flag.example");
-  assert.equal(cfg.server, "https://flag.example");
+  const cfg = config(f, env);
+  assert.equal(cfg.server, env.BEAR_PUBLIC_URL);
   assert(!JSON.stringify(cfg).includes("test-never-embed"));
+});
+test("打包检查缺少地址时停止，成功时不在日志中输出地址", () => {
+  const check = (url, ...args) => spawnSync(
+    process.execPath, ["installer/clients.mjs", "--check", "--targets", "pwa", ...args],
+    { cwd: root, encoding: "utf8", env: { ...process.env, BEAR_PUBLIC_URL: url } },
+  );
+  const missing = check("");
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /BEAR_PUBLIC_URL/);
+  const url = "https://build-only.example";
+  const ok = check(url);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert(!(ok.stdout + ok.stderr).includes(url));
+  assert.equal(check(url, "--server", "https://override.example").status, 1);
 });
 test("无效的地址和未知目标在编译前终止", () => {
   for (const args of [
@@ -45,7 +60,7 @@ test("无效的地址和未知目标在编译前终止", () => {
     const result = spawnSync(
       process.execPath,
       ["installer/clients.mjs", "--check", ...args],
-      { cwd: root },
+      { cwd: root, env: { ...process.env, BEAR_PUBLIC_URL: "https://test.example" } },
     );
     assert.equal(result.status, 1);
   }

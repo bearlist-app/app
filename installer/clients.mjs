@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseArgs, parseEnv } from "node:util";
+import { parseArgs } from "node:util";
 import {
   setup,
-  read,
   write,
   hash,
   config,
@@ -20,7 +19,6 @@ async function release() {
   setup();
   const { values: args } = parseArgs({
     options: {
-      server: { type: "string" },
       targets: { type: "string" },
       "reuse-web": { type: "boolean" },
       "init-android": { type: "boolean" },
@@ -28,16 +26,7 @@ async function release() {
       check: { type: "boolean" },
     },
   });
-  // Only consume this one public setting. Never source a Cloud environment file as code.
-  const env = {};
-  for (const file of [".env", ".env.release"]) {
-    if (!fs.existsSync(file)) continue;
-    const value = parseEnv(read(file)).BEAR_PUBLIC_URL;
-    if (value) env.BEAR_PUBLIC_URL = value;
-  }
-  if (process.env.BEAR_PUBLIC_URL)
-    env.BEAR_PUBLIC_URL = process.env.BEAR_PUBLIC_URL;
-  const cfg = config("installer/clients.json", env, args.server);
+  const cfg = config("installer/clients.json", process.env);
   const defaults = win
     ? "desktop,android,pwa,ios-source"
     : process.platform === "darwin"
@@ -63,8 +52,6 @@ async function release() {
     "构建",
     cfg.buildNumber,
     targets.join(", "),
-    "→",
-    cfg.server,
   );
   if (args["check-online"]) {
     for (const route of ["/healthz", "/app"]) {
@@ -73,12 +60,13 @@ async function release() {
         signal: AbortSignal.timeout(12000),
       });
       if (
-        !r.ok ||
+        r.status !== 200 ||
         (route === "/healthz"
-          ? r.headers.get("x-bear-service") !== "cloud"
+          ? r.headers.get("x-bear-service") !== "cloud" || (await r.text()).trim() !== "ok"
           : !(await r.text()).includes("小熊清单"))
       )
         throw Error("无法验证服务 " + route);
+      console.log("Cloud", route, r.status, "OK");
     }
   }
   if (args.check) return;

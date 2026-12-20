@@ -63,12 +63,14 @@ export function origin(value) {
     throw Error("请配置手机和电脑可访问的服务地址");
   return u.origin;
 }
-export function config(file, env, override) {
+export function config(file, env) {
   const version = JSON.parse(
     read(path.join(root, "frontend/package.json")),
   ).version;
-  const { server, applicationId, buildNumber } = JSON.parse(read(file));
-  const url = origin(override ?? env.BEAR_PUBLIC_URL ?? server);
+  const { applicationId, buildNumber } = JSON.parse(read(file));
+  const address = env.BEAR_PUBLIC_URL?.trim();
+  if (!address) throw Error("请在构建环境设置 BEAR_PUBLIC_URL");
+  const url = origin(address);
   if (
     !/^\d+\.\d+\.\d+$/.test(version) ||
     !Number.isInteger(buildNumber) ||
