@@ -4,6 +4,7 @@ import { mobile, phoneStore } from "../mobile/mobile";
 import { advance, activity, isTeam, instance } from "./rules";
 import { change, merge, seed, day, type Item } from "./model";
 type Bridge = {
+  ManualTransfers?(): Promise<boolean>;
   CheckUpdate(): Promise<string>;
   InstallUpdate(version: string): Promise<void>;
   AccountRequest(server: string, op: string, body: string): Promise<string>;
@@ -19,6 +20,7 @@ type Bridge = {
 };
 export const api = (window as Window & { go?: { main: { App: Bridge } } }).go
   ?.main.App;
+export const manualTransfers = api?.ManualTransfers?.().catch(() => true) ?? Promise.resolve(false);
 const storage = mobile ? phoneStore : api;
 const encode = (items: Item[]) => JSON.stringify({ version: 1, items });
 const decode = (s: string): Item[] => JSON.parse(s).items;
@@ -30,6 +32,7 @@ let state = {
   user: "",
   busy: false,
   interval: -1,
+  manualOnly: false,
   last: "",
   error: "",
   disk: "",
@@ -186,6 +189,7 @@ function scheduleKey() {
   return "bear-frequency:" + JSON.stringify([state.url, state.user]);
 }
 export function schedule(minutes: number) {
+  if (state.manualOnly) minutes = 0;
   if (![-1, 0, 1, 5, 15, 30, 60].includes(minutes)) minutes = -1;
   clearTimeout(periodic);
   clearTimeout(timer);
@@ -282,7 +286,7 @@ export async function init() {
   if (!storage) return;
   try {
     const [url, user] = await storage.Cloud();
-    set({ url, user });
+    set({ url, user, manualOnly: await manualTransfers });
     startExtensions();
     schedule(Number(localStorage.getItem(scheduleKey()) ?? "-1"));
     if (state.interval !== 0) void sync();

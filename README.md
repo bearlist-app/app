@@ -1,6 +1,16 @@
 # 小熊清单客户端
 
+[MIT License](LICENSE) · [Code signing policy](CODE_SIGNING.md) · [客户端隐私说明](PRIVACY.md) · [安装包下载](https://bearlist.tencent.enas.ltd/download)
+
+本仓库的客户端自有代码采用 MIT 许可，版权署名为 BearList contributors。可在保留许可和版权声明的前提下使用、修改和分发。第三方依赖、字体和其他单独标明许可的文件沿用原许可。此许可范围不包括独立仓库中的服务端、托管服务、会员权益或商标授权。
+
+Windows 安装包附带 LICENSE.txt、THIRD-PARTY-NOTICES.txt 与 PRIVACY.md。字体许可见 frontend/public，前端依赖版本见 frontend/package-lock.json，Go 依赖见 go.mod 与 go.sum。日历解析库 [ical.js](https://github.com/kewisch/ical.js) 使用 MPL-2.0，原始源码按锁文件中的版本获取。
+
 这里维护 Windows、macOS、Linux、Android、iOS 和 PWA 共用的清单界面、桌面程序与安装脚本。服务地址由 installer/clients.json 预置，账号与高级功能权限由服务端验证。统计和时间线打开时会发送相对日期、完成状态或临时分组编号，用于服务端计算，即使关闭定时同步也会发送。计算请求不包含任务标题、备注或附件。
+
+## 手机授权电脑登录
+
+电脑选择「扫码登录」，在已登录的手机端点击右上角「扫一扫」或「更多 → 扫一扫」。扫描后核对账号和设备，在手机上确认或取消。确认后电脑自动登录。二维码三分钟内有效，刷新后旧码失效。仅扫描自己电脑显示的登录二维码。相机画面只在手机本地识别。
 
 ## 构建与测试
 
@@ -14,6 +24,8 @@ node installer/clients.mjs --targets desktop,pwa,ios-source
 桌面入口在 apps/desktop，移动端原生工程在 apps/android 与 apps/ios，界面在 frontend/src，增量同步在 frontend/src/client/delta.ts。首次同步获取快照，随后只发送变更记录，版本失效后重新合并。清单和附件请勿提交至仓库。
 
 GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包。公开工作流不持有发布凭据。下载与更新请使用经签名和审核的官网发布包。
+
+使用本地 Cloud 测试程序检查 Windows、Chromium 和 WebKit 的同步与离线行为，步骤见[跨端验收](tests/跨端验收.md)。
 
 ## 开发流程
 

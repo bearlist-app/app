@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { api, prepareUpdate } from "./store";
+import { api, manualTransfers, prepareUpdate } from "./store";
 import pkg from "../../package.json";
 import { Download, X } from "lucide-react";
 import "./updates.css";
 
-let status = { busy: false, ready: "", message: "", dismissed: false };
+let status = { busy: false, ready: "", message: "", dismissed: false, manual: false };
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
   listeners.add(fn);
@@ -45,8 +45,9 @@ async function install() {
   }
 }
 
-export function startUpdates() {
+export async function startUpdates() {
   if (!api?.CheckUpdate) return;
+  if (await manualTransfers) return set({ manual: true });
   void check();
   window.setInterval(check, 6 * 60 * 60 * 1000);
 }
@@ -65,7 +66,7 @@ export function Updates({ notice = false }: { notice?: boolean }) {
       <Download size={18} />
       <div>
         <b>{notice ? "小熊清单有新版本" : "软件更新 · " + pkg.version}</b>
-        <small role="status">{message || "启动时及每 6 小时自动检查"}</small>
+        <small role="status">{message || (status.manual ? "安装时已选择仅手动检查" : "启动时及每 6 小时自动检查")}</small>
       </div>
       <button
         className="blue"
