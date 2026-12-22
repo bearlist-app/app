@@ -112,6 +112,13 @@ const auth = {
     await tab("今天");
     for (const w of [320, 360, 390, 430]) {
       await p.setViewportSize({ width: w, height: 740 });
+      const row = p.locator(".task").filter({ hasText: "手机上的第一项任务" });
+      const remark = row.locator(".taskRemark");
+      assert.equal(await remark.textContent(), "已保存的备注");
+      const titleBox = await row.locator(".taskTitle").boundingBox();
+      const noteBox = await remark.boundingBox();
+      assert.equal(noteBox.x, titleBox.x);
+      assert.ok(noteBox.y >= titleBox.y + titleBox.height);
       assert.ok(
         await p.evaluate(
           () =>
