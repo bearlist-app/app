@@ -1,4 +1,5 @@
 """Run only on disposable GitHub hosted machines. No production credentials."""
+import contextlib
 import hashlib
 import http.server
 import json
@@ -50,12 +51,18 @@ def fetch(work, version):
     return manifest["server"], manifest["updates"]
 
 
-def install(path, version):
+def install(path, version, manual=False):
     if sys.platform == "win32":
-        subprocess.run(["msiexec.exe", "/i", path, "/qn", "/norestart", "MANUALTRANSFERS=1"], check=True)
+        args = ["msiexec.exe", "/i", path, "/qn", "/norestart"]
+        if version == "2.2.3":
+            args.append("MANUALTRANSFERS=1")
+        subprocess.run(args, check=True)
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\BearList\Installer") as key:
             actual = winreg.QueryValueEx(key, "Version")[0]
+            if manual:
+                pc.require(winreg.QueryValueEx(key, "ManualTransfers")[0] == "1",
+                           "installer lost the manual transfer preference")
         binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/BearList/小熊清单.exe"
     elif sys.platform == "darwin":
         subprocess.run(["sudo", "/usr/sbin/installer", "-pkg", path, "-target", "/"], check=True)
@@ -95,6 +102,18 @@ def exercise(work, version, url):
                     "-run", "^TestPackageUpgrade$", "-v", "./apps/desktop"], cwd=src, check=True, env=env)
 
 
+@contextlib.contextmanager
+def local_account():
+    with http.server.HTTPServer(("127.0.0.1", 0), Account) as server:
+        worker = threading.Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            yield "http://127.0.0.1:%d" % server.server_port
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 def main(action, previous):
     pc.require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("TEST_RUNNER") == "github-hosted"
                and os.getenv("GITHUB_REPOSITORY") == "bearlist-app/app", "hosted runners only")
@@ -110,9 +129,7 @@ def main(action, previous):
     shutil.copyfile(HERE / "sample.json", work / "sample.json")
     binary = install(work / ("BearList-" + previous + "-" + pc.PACKAGES[target()]), previous)
     first = hashlib.sha256(binary.read_bytes()).digest()
-    with http.server.HTTPServer(("127.0.0.1", 0), Account) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = "http://127.0.0.1:%d" % server.server_port
+    with local_account() as url:
         exercise(work, previous, url)
         path = Path((work / "download.path").read_text(encoding="utf8"))
         pc.require(hashlib.sha256(path.read_bytes()).hexdigest() ==
@@ -125,7 +142,7 @@ def main(action, previous):
 
         saved = snapshot()
         pc.require(any(p.name == "data.json" for p in saved), "missing profile")
-        binary = install(path, "2.2.4")
+        binary = install(path, "2.2.4", manual=previous == "2.2.3")
         pc.require(first != hashlib.sha256(binary.read_bytes()).digest(), "binary unchanged")
         pc.require(saved == snapshot(), "installer altered profile")
         exercise(work, "2.2.4", url)
