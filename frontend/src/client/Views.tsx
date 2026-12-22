@@ -122,6 +122,7 @@ export function Group({
       {!collapsed &&
         rows.slice(0, limit).map((r) => {
           const list = lists.find((l) => l.id === r.list);
+          const remark = !r.isNote && r.note?.trim();
           const date =
             r.date && r.date !== today ? pretty(r.date).split(" ")[0] : "";
           const until =
@@ -158,8 +159,18 @@ export function Group({
                 />
               )}
               <div className="copy">
-                <div className={r.done ? "strike" : ""}>
-                  {r.title || "未命名任务"}
+                <div className="taskSummary">
+                  <span
+                    className={r.done ? "taskTitle strike" : "taskTitle"}
+                    title={r.title}
+                  >
+                    {r.title || "未命名任务"}
+                  </span>
+                  {remark && (
+                    <span className="taskRemark" title={r.note}>
+                      {remark.replace(/[\r\n]+/g, "　")}
+                    </span>
+                  )}
                 </div>
                 {clock ||
                 r.steps?.length ||
