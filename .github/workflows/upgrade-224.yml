@@ -16,8 +16,6 @@ jobs:
         previous: ['2.2.2', '2.2.3', '2.2.1']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    env:
-      TEST_RUNNER: ${{ runner.environment }}
     defaults:
       run:
         shell: bash
@@ -31,9 +29,12 @@ jobs:
         run: bash tools/ci-linux-deps.sh
       - name: Fetch original builds and signed manifests
         env:
+          TEST_RUNNER: ${{ runner.environment }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -X utf8 tests/upgrade/rehearse.py fetch ${{ matrix.previous }}
       - name: Install previous package, exercise updater, upgrade and reopen local data
+        env:
+          TEST_RUNNER: ${{ runner.environment }}
         run: |
           source tools/mirrors.sh
           python3 -X utf8 tests/upgrade/rehearse.py install ${{ matrix.previous }}
