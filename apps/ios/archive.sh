@@ -22,6 +22,7 @@ if [[ "$team" == --check ]]; then
   app="$output/Build/Products/Release-iphoneos/BearList.app"
   test -x "$app/BearList"
   test -s "$app/Assets.car"
+  test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
   lipo "$app/BearList" -verify_arch arm64
   for field in BearServer CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
     value=$(plutil -extract "$field" raw "$app/Info.plist")

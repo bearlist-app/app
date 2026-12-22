@@ -12,6 +12,8 @@ type Bridge = {
   Save(s: string): Promise<void>;
   Cloud(): Promise<string[]>;
   Login(url: string, user: string, password: string): Promise<void>;
+  LoginRemembered?(user: string, token: string): Promise<void>;
+  ResumeLogin?(): Promise<boolean>;
   Logout(): Promise<void>;
   LegacyAvailable(): Promise<boolean>;
   LegacyData(): Promise<string>;
@@ -157,14 +159,20 @@ export async function requestAccount(
   if (reply.error) throw Error(reply.error);
   return reply;
 }
+export async function resumeLogin() {
+  if (mobile && location.hash.startsWith("#bear-code=")) return false;
+  return (await storage?.ResumeLogin?.().catch(() => false)) ?? false;
+}
 export async function login(
   url: string,
   user: string,
   password: string,
   original?: string,
+  remember = false,
 ) {
   if (!storage) throw Error("无法打开客户端");
-  if (mobile) await phoneStore.Login(url, user, password, original);
+  if (mobile) await phoneStore.Login(url, user, password, original, remember);
+  else if (remember && api?.LoginRemembered) await api.LoginRemembered(user, password);
   else await storage.Login(url, user, password);
   localStorage.setItem("bear-login", JSON.stringify({ user }));
 }

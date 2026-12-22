@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { modKey, dateKey, pretty, shift, type Item } from "./model";
-import { init, get, subscribe, sync, save, api, requestAccount } from "./store";
+import { init, get, subscribe, sync, save, api, requestAccount, resumeLogin } from "./store";
 import { Group, Empty, Quick } from "./Views";
 import { Editor, Pick } from "./Editor";
 import { Dialog, ListForm, Settings } from "./Dialogs";
@@ -723,12 +723,16 @@ if (bridge)
     );
 else if (mobile || api) {
   startUpdates();
-  root.render(
-    <>
-      <Login ready={start} />
-      <Updates notice />
-    </>,
-  );
+  root.render(<p role="status" className="restoringLogin">正在检查登录状态…</p>);
+  void resumeLogin().then((restored) => {
+    if (restored) return start();
+    root.render(
+      <>
+        <Login ready={start} />
+        <Updates notice />
+      </>,
+    );
+  });
 } else void start();
 async function start() {
   try {

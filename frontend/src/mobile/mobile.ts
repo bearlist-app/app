@@ -34,14 +34,17 @@ async function installOfflineApp() {
 
 // Commit on transaction completion so a storage quota error is visible.
 let opened: Promise<IDBDatabase> | undefined;
-async function local(raw?: string): Promise<string> {
-  if (!account) throw Error("请先登录");
-  const db = await (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+function database() {
+  return (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open("bear-mobile", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("lists");
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   }));
+}
+async function local(raw?: string): Promise<string> {
+  if (!account) throw Error("请先登录");
+  const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(
       "lists",
@@ -108,7 +111,90 @@ async function request(auth: string, body?: string, etag = "") {
   if (response.status === 401) throw Error("账号或密码错误，请重新登录");
   return response;
 }
+type Device = {
+  user: string;
+  key: CryptoKey;
+  iv: Uint8Array<ArrayBuffer>;
+  cipher: ArrayBuffer;
+};
+
+// Device credentials are separate from lists and never enter sync payloads.
+async function device(value?: Device | null): Promise<Device | undefined> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+      "lists",
+      value === undefined ? "readonly" : "readwrite",
+    );
+    const store = tx.objectStore("lists");
+    const name = "device-session";
+    const read = value === undefined ? store.get(name) : undefined;
+    if (value === null) store.delete(name);
+    else if (value) store.put(value, name);
+    tx.oncomplete = () => resolve(read?.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+function binding(user: string, iv: Uint8Array<ArrayBuffer>) {
+  return {
+    name: "AES-GCM",
+    iv,
+    additionalData: new TextEncoder().encode(location.origin + "|" + user),
+  };
+}
+async function saveDevice(user: string, token: string) {
+  if (!/^remember-[a-f0-9]{64}$/.test(token)) throw Error("登录凭据无效");
+  try {
+    const key = await crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt(
+      binding(user, iv),
+      key,
+      new TextEncoder().encode(token),
+    );
+    await device({ user, key, iv, cipher });
+  } catch {
+    throw Error("此设备无法安全保存登录状态，请取消勾选记住我");
+  }
+}
+async function verifyAccount(user: string, auth: string) {
+  const res = await fetch("/account", {
+    credentials: "omit",
+    headers: { Authorization: auth },
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (res.status === 401) return false;
+  if (!res.ok) throw Error("无法连接小熊清单服务器");
+  const data = await res.json();
+  if (data.service !== "bearlist" || data.user !== user)
+    throw Error("服务器验证失败");
+  return true;
+}
 export const phoneStore = {
+  async ResumeLogin() {
+    if (!navigator.onLine) return false;
+    const saved = await device();
+    if (!saved) return false;
+    const { user, key, iv, cipher } = saved;
+    const pass = new TextDecoder().decode(
+      await crypto.subtle.decrypt(binding(user, iv), key, cipher),
+    );
+    const auth = headers(user, pass);
+    if (!(await verifyAccount(user, auth))) {
+      await device(null);
+      localStorage.removeItem("bear-offline");
+      return false;
+    }
+    account = "account:" + user;
+    authorization = auth;
+    return true;
+  },
   async AccountRequest(_server: string, op: string, body: string) {
     const r = await fetch("/" + op, {
       method: "POST",
@@ -135,7 +221,13 @@ export const phoneStore = {
   Save: async (raw: string) => {
     await local(raw);
   },
-  async Login(_url: string, user: string, pass: string, original?: string) {
+  async Login(
+    _url: string,
+    user: string,
+    pass: string,
+    original?: string,
+    remember = false,
+  ) {
     const auth = headers(user, pass);
     const verifier = await offlineVerifier(user, original || pass);
     if (!navigator.onLine) {
@@ -150,18 +242,10 @@ export const phoneStore = {
       )
         throw Error("请联网登录，或使用最近登录的账号和密码");
     } else {
-      const res = await fetch("/account", {
-        credentials: "omit",
-        headers: { Authorization: auth },
-        redirect: "error",
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-      if (res.status === 401) throw Error("账号或密码错误，请重新输入");
-      if (!res.ok) throw Error("无法连接小熊清单服务器");
-      const data = await res.json();
-      if (data.service !== "bearlist" || data.user !== user)
-        throw Error("服务器验证失败");
+      if (!(await verifyAccount(user, auth)))
+        throw Error("账号或密码错误，请重新输入");
+      if (remember) await saveDevice(user, pass);
+      else await device(null);
       localStorage.setItem(
         "bear-offline",
         JSON.stringify({ user, verifier, expiry: Date.now() + 7 * 86400000 }),
@@ -171,6 +255,7 @@ export const phoneStore = {
     authorization = auth;
   },
   async Logout() {
+    await device(null);
     authorization = "";
     account = "";
     localStorage.removeItem("bear-offline");

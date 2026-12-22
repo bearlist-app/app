@@ -17,8 +17,12 @@
               <File Id="Privacy" Name="PRIVACY.md" Source="PRIVACY.md"/>
               <File Id="Notices" Name="THIRD-PARTY-NOTICES.txt" Source="build\installer\THIRD-PARTY-NOTICES.txt"/>
               <File Id="ClientExe" Name="小熊清单.exe" Source="build\installer\BearList.exe"/>
-              <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
-              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico"/>
+              <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico" IconIndex="0">
+                <ShortcutProperty Key="System.AppUserModel.ID" Value="BearList.Desktop"/>
+              </Shortcut>
+              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="小熊清单" Target="[#ClientExe]" WorkingDirectory="INSTALLDIR" Icon="BearList.ico" IconIndex="0">
+                <ShortcutProperty Key="System.AppUserModel.ID" Value="BearList.Desktop"/>
+              </Shortcut>
               <RemoveFolder Id="RemoveDir" Directory="INSTALLDIR" On="uninstall"/>
             </Component>
           </Directory>
