@@ -328,13 +328,13 @@ export function Widget({
   const [slot, setSlot] = useState<number>();
   const [layout, setLayout] = useState<number>();
   const locked = useRef(opt.locked);
-  locked.current = opt.locked;
   useEffect(() => {
     if (bridge) void bridge.Slot().then(setSlot);
   }, []);
   useEffect(() => {
     if (slot === undefined || layout === undefined) return;
-    return positionWidget(kind, slot, layout, () => locked.current);
+    locked.current = opt.locked;
+    return positionWidget(kind, slot, layout, opt.locked);
   }, [kind, slot, layout]);
   const [error, report] = useState("");
   const [status, info] = useState("");
@@ -375,7 +375,8 @@ export function Widget({
     localStorage.setItem("bear-widget-" + kind, JSON.stringify(opt));
   }, [opt]);
   useEffect(() => {
-    if (!bridge) return;
+    if (!bridge || locked.current === opt.locked) return;
+    locked.current = opt.locked;
     const w = opt.locked ? window.innerWidth : 280,
       h = opt.locked ? window.innerHeight : 300;
     rt.WindowSetMinSize(w, h);

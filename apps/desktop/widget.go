@@ -212,7 +212,36 @@ func (a *App) UpdateWidget(kind, raw string) {
 }
 
 // WidgetBridge exposes only small commands. There is no second App binding.
-type WidgetBridge struct{ kind string }
+type WidgetBridge struct {
+	kind  string
+	mu    sync.Mutex
+	ctx   context.Context
+	shown bool
+}
+
+// Dispatching size and position separately lets a delayed resize move the
+// window back to its old origin. Apply constraints first, then position it.
+func (b *WidgetBridge) Place(x, y, width, height int, locked bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ctx == nil {
+		return
+	}
+	width = max(widgetMinWidth, min(width, 4096))
+	height = max(300, min(height, 4096))
+	runtime.WindowSetMinSize(b.ctx, widgetMinWidth, 300)
+	runtime.WindowSetMaxSize(b.ctx, 4096, 4096)
+	runtime.WindowSetSize(b.ctx, width, height)
+	if locked {
+		runtime.WindowSetMinSize(b.ctx, width, height)
+		runtime.WindowSetMaxSize(b.ctx, width, height)
+	}
+	runtime.WindowSetPosition(b.ctx, x, y)
+	if !b.shown {
+		showDesktopWidget()
+		b.shown = true
+	}
+}
 
 func (*WidgetBridge) Slot() int      { return widgetSlot() }
 func (b *WidgetBridge) Kind() string { return b.kind }
@@ -241,10 +270,17 @@ func runWidget(kind string) error {
 	if kind != "task" {
 		title += " · " + widgetNames[kind]
 	}
+	bridge := &WidgetBridge{kind: kind}
 	o := &options.App{
 		Title: title, Width: widgetMinWidth, Height: 530, MinWidth: widgetMinWidth, MinHeight: 300, StartHidden: true, Frameless: true, BackgroundColour: options.NewRGBA(0, 0, 0, 0),
-		AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{&WidgetBridge{kind}},
-		OnDomReady: func(c context.Context) { decorate(c, title); showDesktopWidget(); go readSnapshots(c) },
+		AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{bridge},
+		OnDomReady: func(c context.Context) {
+			decorate(c, title)
+			bridge.mu.Lock()
+			bridge.ctx = c
+			bridge.mu.Unlock()
+			go readSnapshots(c)
+		},
 	}
 	platformOptions(o, false)
 	return wails.Run(o)

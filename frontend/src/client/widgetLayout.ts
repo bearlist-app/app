@@ -41,7 +41,7 @@ export function positionWidget(
   kind: string,
   slot: number,
   layout: number,
-  locked: () => boolean,
+  locked: boolean,
 ) {
   const rt = (window as any).runtime;
   const win = navigator.platform.startsWith("Win");
@@ -71,12 +71,12 @@ export function positionWidget(
   const standard = widgetLayout(slot, area);
   const box = widgetLayout(slot, area, saved);
   const offset = origin();
-  rt.WindowSetMinSize(width, minHeight);
-  rt.WindowSetMaxSize(4096, 4096);
-  rt.WindowSetSize(box.w, box.h);
-  rt.WindowSetPosition(
+  (window as any).go.main.WidgetBridge.Place(
     Math.round((box.x + (linux ? offset.x : 0)) * scale()),
     Math.round((box.y + (linux ? offset.y : 0)) * scale()),
+    box.w,
+    box.h,
+    locked,
   );
   let reading = false,
     disposed = false;
@@ -117,15 +117,8 @@ export function positionWidget(
     }
   };
   const timer = window.setInterval(remember, 1500);
-  const lock = window.setTimeout(() => {
-    if (locked()) {
-      rt.WindowSetMinSize(box.w, box.h);
-      rt.WindowSetMaxSize(box.w, box.h);
-    }
-  }, 100);
   return () => {
     disposed = true;
-    clearTimeout(lock);
     clearInterval(timer);
   };
 }

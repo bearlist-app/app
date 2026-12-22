@@ -193,8 +193,6 @@ async function main() {
           if (n === "widget-data") window.receive = f;
           return () => {};
         },
-        WindowSetPosition: (x, y) => (window.pos = [x, y]),
-        WindowSetSize: (w, h) => (window.size = [w, h]),
         WindowSetMinSize: (w, h) => (window.min = [w, h]),
         WindowSetMaxSize() {},
         WindowGetPosition: async () => ({ x: -1, y: -1 }),
@@ -205,6 +203,11 @@ async function main() {
           WidgetBridge: {
             Kind: async () => "task",
             Slot: async () => 0,
+            Place: async (x, y, w, h, locked) => {
+              window.pos = [x, y];
+              window.size = [w, h];
+              window.lock = locked;
+            },
             Action: async (raw) => {
               const a = JSON.parse(raw);
               if (a.kind === "ready")
@@ -231,19 +234,33 @@ async function main() {
     });
     await w.goto(origin);
     await w.waitForFunction(() => window.pos);
-    const { pos, size, min, right } = await w.evaluate(() => ({
+    const { pos, size, right } = await w.evaluate(() => ({
       pos: window.pos,
       size: window.size,
-      min: window.min,
       right: Math.round(
         Math.max(0, screen.availWidth - 300) * devicePixelRatio,
       ),
     }));
     assert.deepEqual(size, [280, 530]);
-    assert.deepEqual(min, [280, 300]);
+    assert.equal(await w.evaluate(() => window.lock), false);
     assert.deepEqual(pos, [right, 30]);
     assert.equal(await w.locator('[title="关闭"]').count(), 0);
     await shot("desktop", w.locator(".widget"));
+    await w.evaluate(() => {
+      window.pos = [7, 42];
+      window.receive(
+        JSON.stringify({
+          page: "today",
+          today: "2026-12-22",
+          rows: [],
+          lists: [],
+          layout: 1,
+          prefs: { locked: true },
+        }),
+      );
+    });
+    await w.waitForFunction(() => window.lock);
+    assert.deepEqual(await w.evaluate(() => window.pos), [right, 30]);
     await w.locator(".widgetMore").click();
     await shot("menu", w.locator(".widget"));
     await w.getByText("关闭", { exact: true }).click();
