@@ -1,0 +1,137 @@
+"""Run only on disposable GitHub hosted machines. No production credentials."""
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import threading
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "installer"))
+import pc_release as pc
+
+DRAFTS = {
+    "2.2.1": "72c6e56078655666e0762fb923a89f7293534c79",
+    "2.2.2": "300db799556d2b584e275fb1e5c127048b2be145",
+    "2.2.3": "f33bafbffc3a7bfd622a4bc6ad5de8dbf1e54c1f",
+    "2.2.4": "58077459417e26f87c11599785c43f81c42b2c00",
+}
+
+
+def run(*args):
+    return subprocess.check_output(args, cwd=ROOT).decode("utf8").strip()
+
+
+def target():
+    return run("go", "env", "GOOS") + "-" + run("go", "env", "GOARCH")
+
+
+def draft(version):
+    return json.loads(run("git", "show", DRAFTS[version] + ":installer/pc-draft.json"))
+
+
+def fetch(work, version):
+    spec = draft(version)
+    platform = target()
+    cfg = json.loads(run("git", "show", spec["commit"] + ":installer/clients.json"))
+    entries = pc.metadata(spec["run"], spec["commit"])
+    entry, = [a for a in entries if a["name"] == "client-" + platform and not a["expired"]]
+    raw = pc.fetch("/artifacts/%d/zip" % entry["id"], True)
+    manifest, name, payload = pc.unpack(raw, entry["digest"], platform, cfg, version)
+    sig = spec["signatures"][platform]
+    pc.require(sig["SHA256"] == hashlib.sha256(payload).hexdigest(), "wrong installer")
+    (work / name).write_bytes(payload)
+    (work / (version + ".json")).write_text(json.dumps(sig), encoding="utf8")
+    return manifest["server"], manifest["updates"]
+
+
+def install(path, version):
+    if sys.platform == "win32":
+        subprocess.run(["msiexec.exe", "/i", path, "/qn", "/norestart", "MANUALTRANSFERS=1"], check=True)
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\BearList\Installer") as key:
+            actual = winreg.QueryValueEx(key, "Version")[0]
+        binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/BearList/小熊清单.exe"
+    elif sys.platform == "darwin":
+        subprocess.run(["sudo", "/usr/sbin/installer", "-pkg", path, "-target", "/"], check=True)
+        binary = Path("/Applications/小熊清单.app/Contents/MacOS/BearList")
+        actual = run("plutil", "-extract", "CFBundleShortVersionString", "raw", binary.parents[1] / "Info.plist")
+    else:
+        subprocess.run(["sudo", "dpkg", "-i", path], check=True)
+        actual = run("dpkg-query", "-W", "-f=${Version}", "bearlist")
+        binary = Path("/usr/bin/bearlist")
+    pc.require(actual == version and binary.is_file(), "wrong installed version " + actual)
+    return binary
+
+
+class Account(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/account":
+            return self.send_error(404)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"user":"upgrade-test","service":"bearlist"}')
+
+
+def exercise(work, version, url):
+    src = work / version
+    src.mkdir()
+    subprocess.run(["git", "archive", "--format=zip", "-o", work / "source.zip",
+                    draft(version)["commit"]], check=True, cwd=ROOT)
+    with zipfile.ZipFile(work / "source.zip") as archive:
+        archive.extractall(src)
+    # Only the native API is tested. Version metadata still comes from that release.
+    assets = src / "frontend/dist-client"
+    assets.mkdir(exist_ok=True)
+    (assets / "index.html").write_text("<html></html>")
+    shutil.copyfile(HERE / "upgrade_test.go.in", src / "apps/desktop/upgrade_test.go")
+    env = dict(os.environ, TEST_PACKAGES=str(work), TEST_VERSION=version, BEAR_CLIENT_URL=url)
+    subprocess.run(["go", "test", "-count=1", "-tags", "clientrelease,webkit2_41",
+                    "-run", "^TestPackageUpgrade$", "-v", "./apps/desktop"], cwd=src, check=True, env=env)
+
+
+def main(action, previous):
+    pc.require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("TEST_RUNNER") == "github-hosted"
+               and os.getenv("GITHUB_REPOSITORY") == "bearlist-app/app", "hosted runners only")
+    pc.require(previous in DRAFTS and previous != "2.2.4", "invalid source release")
+    work = Path(os.environ["RUNNER_TEMP"]) / "upgrade-test"
+    if action == "fetch":
+        work.mkdir()
+        old = fetch(work, previous)
+        new = fetch(work, "2.2.4")
+        pc.require(old == new, "Cloud or update origin changed")
+        return
+    pc.require(action == "install", "unexpected mode")
+    shutil.copyfile(HERE / "sample.json", work / "sample.json")
+    binary = install(work / ("BearList-" + previous + "-" + pc.PACKAGES[target()]), previous)
+    first = hashlib.sha256(binary.read_bytes()).digest()
+    with http.server.HTTPServer(("127.0.0.1", 0), Account) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d" % server.server_port
+        exercise(work, previous, url)
+        path = Path((work / "download.path").read_text(encoding="utf8"))
+        pc.require(hashlib.sha256(path.read_bytes()).hexdigest() ==
+                   draft("2.2.4")["signatures"][target()]["SHA256"], "download changed")
+        profile = path.parents[1]
+
+        def snapshot():
+            return {p: hashlib.sha256(p.read_bytes()).digest()
+                    for p in profile.rglob("*") if p.is_file() and path.parent not in p.parents}
+
+        saved = snapshot()
+        pc.require(any(p.name == "data.json" for p in saved), "missing profile")
+        binary = install(path, "2.2.4")
+        pc.require(first != hashlib.sha256(binary.read_bytes()).digest(), "binary unchanged")
+        pc.require(saved == snapshot(), "installer altered profile")
+        exercise(work, "2.2.4", url)
+        pc.require(saved == snapshot(), "reopening altered profile")
+        print("PASS", target(), previous, "-> 2.2.4")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

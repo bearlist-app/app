@@ -1,0 +1,97 @@
+package main
+
+import (
+	"bearlist/frontend"
+	"bearlist/internal/release"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPackageUpgrade(t *testing.T) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{dir: filepath.Join(dir, "BearList"), auth: &loginSession{}}
+	root := os.Getenv("TEST_PACKAGES")
+	version := frontend.Version()
+	if version != os.Getenv("TEST_VERSION") {
+		t.Fatal(version)
+	}
+	pk, err := base64.StdEncoding.DecodeString(strings.TrimSpace(updateKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var current release.Manifest
+	for _, v := range []string{version, "2.2.4"} {
+		data, e := os.ReadFile(filepath.Join(root, v+".json"))
+		if e != nil || json.Unmarshal(data, &current) != nil || current.Version != v || !current.Verify(pk, target) {
+			t.Fatal("invalid signed update", v)
+		}
+		if sum, e := release.Hash(filepath.Join(root, current.Filename())); e != nil || sum != current.SHA256 {
+			t.Fatal("package mismatch", v)
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/updates/" + target + ".json":
+			json.NewEncoder(w).Encode(current)
+		case "/updates/" + current.Filename():
+			http.ServeFile(w, r, filepath.Join(root, current.Filename()))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	releaseUpdateURL = server.URL
+	ready, e := a.CheckUpdate()
+	if e != nil {
+		t.Fatal(e)
+	}
+	if version == "2.2.4" {
+		if ready != "" {
+			t.Fatal("reinstall loop")
+		}
+	} else {
+		if ready != "2.2.4" {
+			t.Fatal("missing upgrade", ready)
+		}
+		path := filepath.Join(a.dir, "updates", current.Filename())
+		if sum, e := release.Hash(path); e != nil || sum != current.SHA256 {
+			t.Fatal("invalid download")
+		}
+		if e = os.WriteFile(filepath.Join(root, "download.path"), []byte(path), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e = a.Login("", "upgrade-test", "local-fixture"); e != nil {
+		t.Fatal(e)
+	}
+	defer a.Logout()
+	data, err := os.ReadFile(filepath.Join(root, "sample.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != "2.2.4" {
+		if err = a.Save(string(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, err := a.Load()
+	if err != nil || raw != string(data) {
+		t.Fatal("failed to recover original local data", err)
+	}
+	backup, err := os.ReadFile(filepath.Join(a.profileDir(), "before-v2.json"))
+	if err != nil || string(backup) != raw {
+		t.Fatal("backup mismatch")
+	}
+	fmt.Printf("%s %s data=%x ready=%q\n", target, version, sha256.Sum256(data), ready)
+}

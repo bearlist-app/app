@@ -1,0 +1,9 @@
+{"version":1,"items":[
+ {"id":"a","kind":"list","title":"个人清单","updated":1,"rev":"a"},
+ {"id":"b","kind":"task","list":"a","title":"本机未同步","note":"备注","priority":3,"steps":[{"id":"s","title":"复核","done":true}],"files":[{"id":"f","name":"记录.txt","data":"data:text/plain;base64,YWJj","size":3}],"updated":2,"rev":"b"},
+ {"id":"c","kind":"task","parent":"b","title":"子任务","done":true,"updated":3,"rev":"c"},
+ {"id":"d","kind":"habit","title":"打卡","days":["2026-12-20"],"updated":4,"rev":"d"},
+ {"id":"e","kind":"anniversary","title":"纪念日","date":"2026-12-21","updated":5,"rev":"e"},
+ {"id":"f","kind":"task","title":"回收站","trash":true,"updated":6,"rev":"f"},
+ {"id":"g","kind":"task","title":"已删除","deleted":true,"updated":7,"rev":"g"}
+]}

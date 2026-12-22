@@ -1,0 +1,39 @@
+name: Desktop upgrade to 2.2.4
+on:
+  push:
+    branches: [codex/test/desktop-upgrade-224]
+    paths: ['tests/upgrade/**', '.github/workflows/upgrade-224.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'bearlist-app/app'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15, ubuntu-24.04]
+        previous: ['2.2.2', '2.2.3', '2.2.1']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TEST_RUNNER: ${{ runner.environment }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash tools/ci-toolchain.sh
+      - if: runner.os == 'Linux'
+        run: bash tools/ci-linux-deps.sh
+      - name: Fetch original builds and signed manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 tests/upgrade/rehearse.py fetch ${{ matrix.previous }}
+      - name: Install previous package, exercise updater, upgrade and reopen local data
+        run: |
+          source tools/mirrors.sh
+          python3 -X utf8 tests/upgrade/rehearse.py install ${{ matrix.previous }}
