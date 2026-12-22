@@ -222,6 +222,8 @@ export function android(cfg, out, tmp, initKey) {
     ["dump", "badging", path.relative(tmp, apk)],
     { cwd: tmp, stdio: "pipe" },
   );
+  if (!/application(?:-icon-\d+:|:.*icon=)'res\/drawable[^']*\/bear\.png'/.test(badging))
+    throw Error("APK 缺少小熊启动图标");
   if (
     !badging.includes("name='" + cfg.applicationId + "'") ||
     !badging.includes("versionName='" + cfg.version + "'")

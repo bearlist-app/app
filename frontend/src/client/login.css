@@ -432,3 +432,35 @@
     padding-block: 24px;
   }
 }
+
+.restoringLogin {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  color: var(--sub);
+}
+.loginCard label.remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 28px;
+  white-space: nowrap;
+}
+.loginCard .remember input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.loginCard .remember small {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: right;
+  white-space: normal;
+  color: var(--sub);
+}

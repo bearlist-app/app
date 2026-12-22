@@ -22,6 +22,13 @@ export function pwa(cfg, out, tmp) {
   copyTree(web, assets);
   const file = path.join(assets, "manifest.webmanifest");
   const manifest = JSON.parse(read(file));
+  for (const size of [192, 512]) {
+    const src = "/bear-" + size + ".png";
+    const img = fs.readFileSync(path.join(assets, src.slice(1)));
+    if (!manifest.icons.some(i => i.src === src && i.sizes === size + "x" + size) ||
+        img.readUInt32BE(16) !== size || img.readUInt32BE(20) !== size)
+      throw Error("PWA 启动图标不匹配 " + src);
+  }
   write(
     file,
     JSON.stringify(

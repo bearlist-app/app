@@ -24,6 +24,7 @@ Name[zh_CN]=小熊清单
 Type=Application
 Exec=/usr/bin/bearlist
 Icon=bearlist
+StartupWMClass=bearlist
 Terminal=false
 Categories=Office;ProjectManagement;
 DESKTOP
@@ -42,11 +43,14 @@ CONTROL
     dpkg-deb --root-owner-group --build "$stage" "$out"
     dpkg-deb --info "$out"
     dpkg-deb --contents "$out"
+    dpkg-deb --fsys-tarfile "$out" | tar -xOf - ./usr/share/pixmaps/bearlist.png | cmp - apps/desktop/resources/icon.png
     (cd build && sha256sum "$(basename "$out")") > "$out.sha256"
     ;;
   darwin)
     out="build/BearList-$version-macos-$arch.pkg"
     app="$src/小熊清单.app"
+    icon=$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")
+    test -s "$app/Contents/Resources/$icon"
     codesign --verify --strict "$app"
     pkgbuild --component "$app" --install-location /Applications --identifier org.bearlist.desktop --version "$version" "$out"
     pkgutil --payload-files "$out"

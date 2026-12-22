@@ -191,7 +191,7 @@ function Scene() {
 
 const methods = { wechat: "微信", alipay: "支付宝", douyin: "抖音" };
 type Options = Record<string, boolean>;
-type Result = { user: string; password: string; enroll?: string };
+type Result = { user: string; password: string; remembered?: boolean; enroll?: string };
 const auth = (op: string, body: object = {}) =>
   requestAccount("", "auth/" + op, body);
 const message = (e: unknown) => String(e).replace(/^Error: /, "");
@@ -200,6 +200,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
   const [user, setUser] = useState<string>(
     JSON.parse(localStorage.getItem("bear-login") || "{}").user || "",
   );
+  const [remember, setRemember] = useState(false);
   const [password, setPassword] = useState(""),
     [visible, reveal] = useState(false);
   const [signup, register] = useState(false),
@@ -259,6 +260,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
   const providers = Object.entries(methods).filter(([k]) => opt[k]);
   function change(k: string) {
     fail("");
+    setRemember(false);
     setPassword("");
     reveal(false);
     method(k);
@@ -292,7 +294,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
       change("password");
       return;
     }
-    await login("", data.user, data.password, original);
+    await login("", data.user, data.password, original, remember && data.remembered === true);
     if (pair) {
       sessionStorage.removeItem("bear-pair");
       history.replaceState(null, "", "/app#pair=" + pair);
@@ -385,6 +387,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
           const result = await auth("password", {
             user: user.trim(),
             password,
+            ...(remember && opt.remember ? { remember: true } : {}),
           });
           await signedIn(result, password);
           return;
@@ -573,6 +576,18 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
                     </span>
                   </label>
                 </>
+              )}
+              {mode === "password" && !signup && !enroll && opt.remember && (
+                <label className="remember">
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    disabled={busy}
+                  />
+                  记住我
+                  <small>连续 90 天未使用后需重新登录</small>
+                </label>
               )}
               <button
                 className="enter"

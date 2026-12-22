@@ -4,6 +4,7 @@ import (
 	"bearlist/internal/syncdb"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,7 +40,28 @@ func (a *App) profileDir() string {
 	return filepath.Join(a.dir, ".signed-out")
 }
 
-func (a *App) Login(server, user, pass string) error {
+func (a *App) Login(_, user, pass string) error {
+	return a.login(user, pass, false, false)
+}
+
+func (a *App) LoginRemembered(user, token string) error {
+	return a.login(user, token, true, false)
+}
+
+func (a *App) savedSession() string { return filepath.Join(a.dir, "remember.dat") }
+
+func (a *App) forgetSession() error {
+	if err := os.Remove(a.savedSession()); err != nil && !os.IsNotExist(err) {
+		return errors.New("无法清除本机登录状态，请检查目录权限")
+	}
+	return nil
+}
+
+func (a *App) ResumeLogin() bool {
+	return a.login("", "", true, true) == nil
+}
+
+func (a *App) login(user, pass string, remember, resume bool) error {
 	if a.auth == nil {
 		return errLogin
 	}
@@ -48,7 +70,7 @@ func (a *App) Login(server, user, pass string) error {
 	if a.auth.current.Load() != nil {
 		return errors.New("请先退出当前账号")
 	}
-	server = cloudURL()
+	server := cloudURL()
 	base := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(server), "/"), "/bearlist.json")
 	if !strings.Contains(base, "://") {
 		base = "https://" + base
@@ -56,6 +78,24 @@ func (a *App) Login(server, user, pass string) error {
 	url := base + "/bearlist.json"
 	if err := syncdb.ValidateURL(url); err != nil {
 		return errors.New("服务配置异常，请联系管理员")
+	}
+	if resume {
+		b, err := os.ReadFile(a.savedSession())
+		if err != nil {
+			return errLogin
+		}
+		b, err = protect(b, false)
+		var saved config
+		if err != nil || json.Unmarshal(b, &saved) != nil || saved.URL != url {
+			return errLogin
+		}
+		user, pass = saved.User, saved.Password
+	}
+	if remember {
+		suffix, ok := strings.CutPrefix(pass, "remember-")
+		if _, err := hex.DecodeString(suffix); !ok || len(suffix) != 64 || err != nil {
+			return errors.New("登录凭据无效，请重新登录")
+		}
 	}
 	if user == "" || pass == "" || strings.ContainsAny(user, ":\r\n") {
 		return errors.New("请填写有效账号和密码")
@@ -72,6 +112,9 @@ func (a *App) Login(server, user, pass string) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 401 {
+		if resume {
+			_ = a.forgetSession()
+		}
 		return errors.New("账号或密码错误，请重新输入")
 	}
 	var response struct{ User, Service string }
@@ -87,6 +130,20 @@ func (a *App) Login(server, user, pass string) error {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
+	if !remember {
+		if err = a.forgetSession(); err != nil {
+			return err
+		}
+	} else if !resume {
+		data, err := json.Marshal(config{url, user, pass})
+		if err != nil {
+			return err
+		}
+		encrypted, err := protect(data, true)
+		if err != nil || syncdb.Write(a.savedSession(), encrypted) != nil {
+			return errors.New("无法安全保存登录状态，请解锁系统凭据或取消勾选记住我")
+		}
+	}
 	ctx := desktopCtx
 	if ctx == nil {
 		ctx = context.Background()
@@ -99,18 +156,22 @@ func (a *App) Login(server, user, pass string) error {
 	return nil
 }
 
-func (a *App) Logout() {
+func (a *App) Logout() error {
 	if a.auth == nil {
-		return
+		return nil
 	}
 	a.auth.lock.Lock()
 	defer a.auth.lock.Unlock()
+	if err := a.forgetSession(); err != nil {
+		return err
+	}
 	if current := a.auth.current.Swap(nil); current != nil {
 		current.cancel()
 		for _, kind := range widgetOrder {
 			a.CloseWidget(kind)
 		}
 	}
+	return nil
 }
 func (a *App) LegacyAvailable() bool {
 	if !a.allowed() || a.profileDir() == a.dir {

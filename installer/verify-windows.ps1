@@ -19,6 +19,18 @@ if ($Signed) {
 } elseif ((Get-FileHash -LiteralPath $pkg).Hash -ne ((Get-Content "$pkg.sha256") -split ' ')[0]) {
     throw 'MSI checksum mismatch'
 }
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$db = $installer.OpenDatabase($pkg, 0)
+$view = $db.OpenView('SELECT `Shortcut_`, `PropertyKey`, `PropVariantValue` FROM `MsiShortcutProperty`')
+$view.Execute()
+$matched = @()
+while ($row = $view.Fetch()) {
+    if ($row.StringData(2) -ceq 'System.AppUserModel.ID' -and $row.StringData(3) -ceq 'BearList.Desktop') {
+        $matched += $row.StringData(1)
+    }
+}
+$view.Close()
+if ('Start' -notin $matched -or 'Desktop' -notin $matched) { throw 'Unexpected shortcut AppUserModelID' }
 $dst = Join-Path $PWD ('build/msi-qa-' + [guid]::NewGuid().ToString('N'))
 $log = "$dst.log"
 $check = Start-Process -FilePath msiexec.exe -ArgumentList @('/a', ('"' + $pkg + '"'), '/qn', ('TARGETDIR="' + $dst + '"'), '/L*v', ('"' + $log + '"')) -WindowStyle Hidden -Wait -PassThru
