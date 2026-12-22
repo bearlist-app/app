@@ -143,7 +143,8 @@ hr {
 .from span,
 h1,
 .nav span,
-.copy > div:first-child,
+.taskTitle,
+.taskRemark,
 .badge {
   white-space: nowrap;
   overflow: hidden;
@@ -423,6 +424,41 @@ main {
   flex: 1;
   min-width: 0;
   font-size: 15px;
+  container-type: inline-size;
+}
+.taskTitle,
+.taskRemark {
+  display: block;
+  min-width: 0;
+}
+.taskRemark {
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.task.selected .taskRemark {
+  color: color-mix(in srgb, var(--sub) 86%, var(--ink));
+}
+/* 按任务正文可用宽度排列，旧版 WebView 默认分两行。 */
+@media (min-width: 761px) {
+  @container (min-width: 421px) {
+    .taskSummary {
+      display: flex;
+      align-items: baseline;
+      column-gap: clamp(14px, 3cqw, 24px);
+    }
+    .taskTitle:not(:last-child) {
+      min-width: clamp(125px, 25cqw, 190px);
+      max-width: 55%;
+    }
+    .taskRemark {
+      flex: 1;
+      margin-top: 0;
+      font-size: 12.5px;
+    }
+  }
 }
 .meta {
   flex-wrap: wrap;
