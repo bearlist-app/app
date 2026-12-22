@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"sync"
 	"unsafe"
 )
 
@@ -34,21 +35,30 @@ func (a *App) ManualTransfers() bool {
 }
 
 func setupProcess() {
-	id, _ := windows.UTF16PtrFromString("BearList.Desktop")
+	appID := "BearList.Desktop"
+	if len(os.Args) > 1 && os.Args[1] == "--widget" {
+		appID += ".Widget"
+	}
+	id, _ := windows.UTF16PtrFromString(appID)
 	windows.NewLazySystemDLL("shell32.dll").NewProc("SetCurrentProcessExplicitAppUserModelID").Call(uintptr(unsafe.Pointer(id)))
 }
 func platformOptions(o *options.App, main bool) {
 	o.Windows = &winopts.Options{WindowClassName: windowClass}
-	// Set both shell icons as soon as the HWND exists, even if the WebView
-	// takes several seconds to load. A frameless widget has an HWND too.
-	startup := o.OnStartup
-	o.OnStartup = func(ctx context.Context) {
-		setWindowIcons(windowClass)
-		if startup != nil {
-			startup(ctx)
+	// Create the taskbar button only after Explorer can query both icons.
+	if main {
+		o.StartHidden = true
+		ready := o.OnDomReady
+		var shown sync.Once
+		o.OnDomReady = func(ctx context.Context) {
+			shown.Do(func() {
+				setWindowIcons(windowClass)
+				runtime.WindowShow(ctx)
+			})
+			if ready != nil {
+				ready(ctx)
+			}
 		}
-	}
-	if !main {
+	} else {
 		o.Windows.WindowClassName = widgetClass
 		o.OnStartup = nil // decorate after the hidden WebView has finished creating its HWND
 		o.Windows.WebviewIsTransparent = true
@@ -99,6 +109,9 @@ func setWindowIcons(class string) {
 				log.Print(err)
 				continue
 			}
+			// Explorer can also use the registered window class as a fallback.
+			slot := []uintptr{^uintptr(33), ^uintptr(13)}[mode] // GCLP_HICONSM, GCLP_HICON
+			user32.NewProc("SetClassLongPtrW").Call(uintptr(hwnd), slot, icon)
 			user32.NewProc("SendMessageW").Call(uintptr(hwnd), 0x80, uintptr(mode), icon)
 		}
 		return 0
