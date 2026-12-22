@@ -1,10 +1,10 @@
 windows-amd64: &desktop
-  version: 2.2.3
-  title: Windows 安装时可选择手动同步和检查更新
+  version: 2.2.4
+  title: Windows 支持记住登录，修复任务栏图标
   changes:
-    - 安装时可选择仅手动同步个人清单和检查更新。登录及使用在线功能仍需联网。
-    - 在设置中显示手动同步状态，方便核对当前联网方式。
-    - 安装目录新增隐私说明、软件许可和第三方组件声明。
+    - 密码登录可勾选「记住我」，重启后联网自动登录。每次有效访问都会续期，连续 90 天未使用才过期。
+    - 使用 Windows 系统凭据保护功能加密保存设备令牌。退出登录会清除本机令牌。
+    - 统一开始菜单、桌面快捷方式和主窗口的应用标识，修复任务栏可能显示默认图标的问题。
   features:
     - 账号登录、手机扫码登录、多端同步与团队协作
     - 任务清单、子任务、优先级与重复提醒
@@ -14,13 +14,17 @@ windows-amd64: &desktop
   compatibility: 适用于 Windows x64。请先退出客户端再安装。此 MSI 尚未取得 Windows 代码签名，系统可能提示发布者未知。
 darwin-arm64:
   <<: *desktop
-  title: macOS 更新检查与版本说明
-  changes: &updates
-    - 在软件更新窗口显示当前版本和自动检查更新的时间间隔。
-    - 与 Windows 版共用新版更新界面，保留原有的自动同步和更新检查。
+  title: macOS 支持使用钥匙串保护登录状态
+  changes:
+    - 密码登录可勾选「记住我」，重启后联网自动登录。每次有效访问都会续期，连续 90 天未使用才过期。
+    - 通过系统钥匙串保护设备令牌的加密密钥。退出登录会清除本机令牌。
+    - 打包时核对应用图标配置与图标文件，防止安装包缺少图标。
   compatibility: 适用于 Apple 芯片的 Mac，需 macOS 13 或更高版本。此安装包尚未经过 Apple 公证。
 linux-amd64:
   <<: *desktop
-  title: Linux 更新检查与版本说明
-  changes: *updates
+  title: Linux 支持记住登录，优化桌面图标匹配
+  changes:
+    - 密码登录可勾选「记住我」，重启后联网自动登录。每次有效访问都会续期，连续 90 天未使用才过期。
+    - 使用桌面密钥环保护登录凭据。请先解锁密钥环并确保 Secret Service 可用。
+    - 补充桌面启动项的窗口标识，帮助桌面环境匹配小熊清单图标。
   compatibility: 适用于 x86_64 的 Debian 或 Ubuntu，需 GTK 3、WebKitGTK 4.1 和托盘支持。Wayland 小组件还需桌面环境支持 layer-shell。
