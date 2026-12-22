@@ -1,0 +1,503 @@
+/* The dialog itself stays still. Only the selected section scrolls. */
+.dialog.settingsDialog {
+  display: flex;
+  width: min(892px, 96vw);
+  height: min(606px, 94vh);
+  max-height: 94vh;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 17px;
+  box-shadow: 0 22px 76px #1e336536;
+}
+.settingsDialog .close {
+  top: 20px;
+  right: 19px;
+  z-index: 1;
+  background: var(--surface);
+}
+.settingsDialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  margin: 0;
+  padding-right: 30px;
+  line-height: 1.55;
+}
+.prefSidebar {
+  width: 205px;
+  flex: none;
+  background: var(--fill);
+  padding: 26px 14px 22px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  gap: 5px;
+  overflow: auto;
+}
+.prefSidebar h2 {
+  margin: 0 13px 17px;
+}
+.prefSidebar button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 43px;
+  padding: 0 14px;
+  border-radius: 9px;
+}
+.prefSidebar svg,
+.prefArrow,
+.prefBrand,
+.prefBody h2 button {
+  color: var(--sub);
+}
+.prefSidebar button:hover,
+.prefName:hover .prefArrow {
+  background: var(--hover);
+}
+.prefSidebar button[aria-current="true"] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.prefSidebar button[aria-current="true"] svg {
+  color: inherit;
+}
+.prefBrand {
+  margin: auto 9px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  padding-top: 10px;
+}
+.prefBrand small {
+  display: block;
+  font-size: 11px;
+}
+.prefBody {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 34px 20px;
+  overflow-wrap: anywhere;
+}
+.prefBody h2 + p {
+  color: var(--sub);
+  margin: 5px 0 21px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.prefBody h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24px 0 10px;
+  line-height: 1.55;
+}
+.prefBody h3 small,
+.prefSample small {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+}
+.prefBody .blue {
+  gap: 6px;
+  font-size: 13px;
+}
+.prefHero,
+.prefBody .membership,
+.prefBody .bearUpdate {
+  background: var(--tint);
+  background: linear-gradient(
+    107deg,
+    color-mix(in srgb, var(--tint) 60%, var(--surface)),
+    var(--tint)
+  );
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 17px 23px;
+}
+.prefHero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 144px;
+}
+.prefHero p {
+  margin: 6px 0 12px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.prefHero b {
+  font-size: 15px;
+}
+.prefGroup {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 17px;
+}
+.prefItem,
+.prefLine {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 55px;
+}
+.prefItem + .prefItem,
+.prefLine + .prefLine {
+  border-top: 1px solid var(--line);
+}
+.prefItem {
+  position: relative;
+}
+.prefItem .prefSwitch {
+  position: absolute;
+  right: 39px;
+}
+.prefName {
+  gap: 12px;
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  align-self: stretch;
+}
+.prefName span {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+}
+.prefArrow {
+  margin-left: auto;
+  padding: 6px 4px;
+  width: 26px;
+  height: 30px;
+  border-radius: 6px;
+}
+.prefSwitch {
+  width: 34px;
+  height: 20px;
+  flex: none;
+  background: var(--ghost);
+  padding: 3px;
+  justify-content: flex-start;
+  border-radius: 20px;
+  transition: background 0.15s;
+}
+.prefSwitch:after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0f254c26;
+  transition: transform 0.15s;
+}
+.prefSwitch[aria-checked="true"] {
+  background: var(--blue);
+}
+.prefSwitch[aria-checked="true"]:after {
+  transform: translateX(14px);
+}
+.prefLine {
+  justify-content: space-between;
+  min-height: 76px;
+  padding: 11px 0;
+}
+.prefLine small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.65;
+  margin-top: 5px;
+}
+.prefLine svg,
+.prefLine button,
+.prefLine select {
+  flex: none;
+}
+.prefLine .syncOK {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #129371;
+}
+.prefBody .prefBtn,
+.prefBody select,
+.prefBody .bearUpdate button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0 14px;
+  border-radius: 8px;
+  min-height: 35px;
+  font-size: 13px;
+}
+.prefBody select {
+  min-width: 110px;
+}
+.prefBody .membership header {
+  flex-wrap: wrap;
+}
+.memberName {
+  color: var(--ink);
+  font-size: 17px;
+  max-width: 45%;
+}
+.memberStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 1px 7px;
+  color: var(--blue);
+  background: var(--surface);
+}
+.memberStatus.isVip {
+  color: #93540c;
+  background: #ffefcc;
+}
+.prefBody .membership > small:first-of-type {
+  margin: 0 0 0 54px;
+}
+.prefBody .bearUpdate {
+  min-height: 104px;
+}
+.prefBody .bearUpdate button {
+  color: var(--accentInk);
+  background: var(--blue);
+}
+.prefBody .bearUpdate b {
+  font-size: 17px;
+}
+.prefBody .bearUpdate small {
+  margin-top: 6px;
+}
+.keyPlatforms {
+  display: inline-flex;
+  border-radius: 8px;
+  padding: 3px;
+  background: var(--fill);
+  gap: 3px;
+  margin-bottom: 15px;
+}
+.keyPlatforms button {
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.keyPlatforms button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 1px 4px #182a4b15;
+}
+.prefLine kbd {
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 9px;
+  color: var(--ink);
+}
+.prefPicture {
+  width: 190px;
+  height: 108px;
+  position: relative;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #415d9633;
+  overflow: hidden;
+  background: linear-gradient(155deg, #9db8e1, #fee4cd 68%, #f8bd9a);
+  flex: none;
+}
+.prefPicture svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+}
+.prefPicture div {
+  border-radius: 3px;
+  box-shadow: 0 2px 5px #13274635;
+  width: 44px;
+  height: 83px;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: #3a3c41ec;
+  padding: 7px 5px;
+}
+.prefPicture b {
+  background: white;
+  display: block;
+  border-radius: 1px;
+  width: 12px;
+  height: 3px;
+  margin-bottom: 6px;
+}
+.prefPicture i {
+  display: block;
+  height: 6px;
+  background: #ffffff21;
+  margin-bottom: 3px;
+}
+.prefPicture span {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  background: linear-gradient(
+    to right,
+    #d5deee 0 3px,
+    transparent 3px 6px,
+    #b5bfcd 6px
+  );
+  transform: scaleY(0.48);
+}
+.prefPicture span:last-child {
+  width: 72%;
+}
+.prefOptions {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+}
+.prefOptions > .prefGroup {
+  flex: 1;
+}
+.prefOptions .prefLine {
+  min-height: 62px;
+}
+.prefRange {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.prefRange span {
+  flex: 1;
+}
+.prefOptions input[type="range"] {
+  width: 100%;
+  flex-basis: 100%;
+  padding: 0;
+  margin: 7px 0;
+  accent-color: var(--blue);
+}
+.prefSample {
+  width: 243px;
+}
+.prefSample .widget {
+  height: auto;
+  min-height: 160px;
+  padding: 16px;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 5px 18px #33448019;
+  margin-bottom: 8px;
+}
+.prefSample b,
+.prefSample .widget div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.prefSample b {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.prefSample .widget div {
+  padding: 10px 0;
+}
+.prefSample .widget div + div {
+  border-top: 1px solid var(--line);
+}
+.prefSample .widget small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.restorePrefs {
+  margin-top: 20px;
+}
+@media (max-width: 810px) {
+  .prefSidebar {
+    width: 170px;
+    padding: 22px 9px;
+  }
+  .prefBody {
+    padding: 25px 19px;
+  }
+  .prefOptions {
+    flex-wrap: wrap;
+  }
+  .prefPicture {
+    width: 165px;
+  }
+  .prefHero {
+    padding: 14px;
+  }
+}
+@media (max-width: 650px) {
+  .prefSidebar {
+    width: 55px;
+    padding: 14px 6px;
+  }
+  .prefSidebar h2,
+  .prefSidebar button span,
+  .prefBrand span,
+  .prefPicture {
+    display: none;
+  }
+  .prefBrand {
+    margin: auto 0 4px;
+    justify-content: center;
+  }
+  .prefSidebar button {
+    justify-content: center;
+    padding: 0;
+  }
+  .prefHero {
+    min-height: 120px;
+  }
+  .prefBody {
+    padding: 20px 14px;
+  }
+  .prefGroup {
+    padding: 0 10px;
+  }
+  .prefItem {
+    gap: 6px;
+  }
+  .prefGroup .prefLine {
+    flex-wrap: wrap;
+  }
+  .prefOptions > .prefGroup {
+    flex-basis: 100%;
+  }
+  .prefSample {
+    max-width: 100%;
+  }
+  .settingsDialog .close {
+    top: 15px;
+    right: 9px;
+  }
+  .keyPlatforms button {
+    padding: 4px 6px;
+  }
+}
+.accountBox .prefLine {
+  min-height: 0;
+  padding: 0;
+  border: none;
+}
+.accountBox label.prefLine {
+  flex-wrap: wrap;
+}
+.accountBox label.prefLine span {
+  display: contents;
+}
+.accountBox label.prefLine small {
+  order: 2;
+  width: 100%;
+}

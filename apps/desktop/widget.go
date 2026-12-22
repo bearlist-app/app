@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,7 @@ import (
 
 // The widget runs its own native event loop. Only the parent owns the task store,
 // credentials, reminder loop and cloud connection. Pipes die with the parent.
+const widgetMinWidth = 280
 const widgetTitle = "小熊清单 · 桌面小组件"
 const widgetPrefix = "bear-widget:"
 
@@ -37,6 +39,7 @@ func fromParent(kind string) bool {
 }
 
 type widgetProcess struct {
+	slot    int
 	cmd     *exec.Cmd
 	input   io.WriteCloser
 	updates chan string
@@ -47,6 +50,29 @@ var widgetLock sync.Mutex
 var widgets = make(map[string]*widgetProcess)
 var widgetOrder = []string{"task", "calendar", "matrix", "habit", "anniversary"}
 var widgetNames = map[string]string{"task": "任务", "calendar": "日历", "matrix": "四象限", "habit": "习惯", "anniversary": "倒数纪念日"}
+
+// The first widget opens at top right regardless of kind. Reuse vacant
+// slots without moving existing windows. Caller holds widgetLock.
+func freeWidgetSlot() int {
+	used := make([]bool, len(widgetOrder))
+	for _, w := range widgets {
+		used[w.slot] = true
+	}
+	for i, busy := range used {
+		if !busy {
+			return i
+		}
+	}
+	return 0
+}
+
+func widgetSlot() int {
+	n, err := strconv.Atoi(os.Getenv("BEAR_WIDGET_SLOT"))
+	if err != nil || n < 0 || n >= len(widgetOrder) {
+		return 0
+	}
+	return n
+}
 
 func (a *App) CloseWidget(kind string) {
 	widgetLock.Lock()
@@ -84,7 +110,9 @@ func (a *App) ShowWidget(kind string) error {
 	if err != nil {
 		return err
 	}
+	slot := freeWidgetSlot()
 	cmd := exec.Command(exe, "--widget", kind)
+	cmd.Env = append(os.Environ(), "BEAR_WIDGET_SLOT="+strconv.Itoa(slot))
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -106,7 +134,7 @@ func (a *App) ShowWidget(kind string) error {
 		_ = cmd.Wait()
 		return err
 	}
-	w := &widgetProcess{cmd, input, make(chan string, 1), make(chan struct{})}
+	w := &widgetProcess{slot: slot, cmd: cmd, input: input, updates: make(chan string, 1), done: make(chan struct{})}
 	widgets[kind] = w
 	markWidget(kind, true)
 	go w.send()
@@ -186,6 +214,7 @@ func (a *App) UpdateWidget(kind, raw string) {
 // WidgetBridge exposes only small commands. There is no second App binding.
 type WidgetBridge struct{ kind string }
 
+func (*WidgetBridge) Slot() int      { return widgetSlot() }
 func (b *WidgetBridge) Kind() string { return b.kind }
 
 func (*WidgetBridge) Action(raw string) error {
@@ -213,7 +242,7 @@ func runWidget(kind string) error {
 		title += " · " + widgetNames[kind]
 	}
 	o := &options.App{
-		Title: title, Width: 390, Height: 530, MinWidth: 280, MinHeight: 300, StartHidden: true, Frameless: true, BackgroundColour: options.NewRGBA(0, 0, 0, 0),
+		Title: title, Width: widgetMinWidth, Height: 530, MinWidth: widgetMinWidth, MinHeight: 300, StartHidden: true, Frameless: true, BackgroundColour: options.NewRGBA(0, 0, 0, 0),
 		AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{&WidgetBridge{kind}},
 		OnDomReady: func(c context.Context) { decorate(c, title); showDesktopWidget(); go readSnapshots(c) },
 	}

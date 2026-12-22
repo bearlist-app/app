@@ -4,7 +4,13 @@ import pkg from "../../package.json";
 import { Download, X } from "lucide-react";
 import "./updates.css";
 
-let status = { busy: false, ready: "", message: "", dismissed: false, manual: false };
+let status = {
+  busy: false,
+  ready: "",
+  message: "",
+  dismissed: false,
+  manual: false,
+};
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
   listeners.add(fn);
@@ -56,21 +62,31 @@ export function Updates({ notice = false }: { notice?: boolean }) {
     subscribe,
     () => status,
   );
-  if (!api?.CheckUpdate || (notice && (!ready || dismissed || busy)))
-    return null;
+  if (notice && (!api?.CheckUpdate || !ready || dismissed || busy)) return null;
   return (
     <section
       className={notice ? "bearUpdate updateNotice" : "bearUpdate"}
       aria-label={notice ? "更新提醒" : "软件更新"}
     >
-      <Download size={18} />
+      {notice ? (
+        <Download size={18} />
+      ) : (
+        <img src="/bear-192.png" alt="" width={46} height={46} />
+      )}
       <div>
-        <b>{notice ? "小熊清单有新版本" : "软件更新 · " + pkg.version}</b>
-        <small role="status">{message || (status.manual ? "安装时已选择仅手动检查" : "启动时及每 6 小时自动检查")}</small>
+        <b>{notice ? "小熊清单有新版本" : "小熊清单 · " + pkg.version}</b>
+        <small role="status">
+          {message ||
+            (!api?.CheckUpdate
+              ? "请在桌面客户端检查更新"
+              : status.manual
+                ? "已启用手动检查"
+                : "已启用自动检查")}
+        </small>
       </div>
       <button
         className="blue"
-        disabled={busy}
+        disabled={busy || !api?.CheckUpdate}
         onClick={ready ? install : check}
       >
         {ready ? "立即安装" : "检查更新"}

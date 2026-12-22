@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { positionWidget } from "./widgetLayout";
+import { useEffect, useRef, useState } from "react";
 import {
   Flag,
   Check,
@@ -20,7 +21,7 @@ import { dateKey, make, labels, shift, day as parseDay } from "./model";
 import { get, save, edit, subscribe, sync } from "./store";
 import { native } from "./Integrations";
 
-const types: Record<string, string> = {
+export const types: Record<string, string> = {
   task: "任务",
   calendar: "日历",
   matrix: "四象限",
@@ -31,7 +32,8 @@ const rt = (window as any).runtime;
 export const bridge = (window as any).go?.main?.WidgetBridge;
 type Action =
   | { kind: "open" | "sync" }
-  | { kind: "ready"; page: string }
+  | { kind: "ready"; page: string; prefs: WidgetPrefs }
+  | { kind: "preferences"; patch: Partial<WidgetPrefs> }
   | { kind: "add"; title: string; page: string; date?: string }
   | { kind: "check"; id: string; checked: boolean; day: string };
 function snapshot(today: string, page: string) {
@@ -130,6 +132,18 @@ export function useWidget(
   notify: (s: string) => void,
   preview: (kind: string) => void,
 ) {
+  const [, redraw] = useState(0);
+  const publish = useRef<() => void>(() => {});
+  function storePrefs(kind: string, patch: Partial<WidgetPrefs>) {
+    const value = validPrefs({ ...parentPrefs(kind), ...patch });
+    localStorage.setItem(parentKey(kind), JSON.stringify(value));
+    redraw((n) => n + 1);
+    publish.current();
+  }
+  function resetLayout() {
+    localStorage.setItem(layoutKey, String(Date.now()));
+    publish.current();
+  }
   const [opened, setOpened] = useState<string[]>([]);
   const [pending, setPending] = useState<string[]>([]);
   function mark(kind: string, on: boolean) {
@@ -169,12 +183,20 @@ export function useWidget(
           queued = false;
           await Promise.all(
             [...pages].map(([kind, page]) =>
-              native.UpdateWidget(kind, JSON.stringify(snapshot(day, page))),
+              native.UpdateWidget(
+                kind,
+                JSON.stringify({
+                  ...snapshot(day, page),
+                  prefs: parentPrefs(kind),
+                  layout: layoutRevision(),
+                }),
+              ),
             ),
           );
         })
         .catch((e) => notify(String(e)));
     }
+    publish.current = send;
     const observe = new MutationObserver(send);
     observe.observe(document.documentElement, {
       attributes: true,
@@ -186,7 +208,14 @@ export function useWidget(
     }, 10000);
     const action = rt.EventsOn("widget-action", (kind: string, raw: string) => {
       const a = JSON.parse(raw) as Action;
+      if (a.kind === "preferences") {
+        storePrefs(kind, a.patch);
+        return;
+      }
       if (a.kind === "ready") {
+        // Import the old child-only options on first contact. On Windows
+        // each widget has its own WebView profile.
+        if (!localStorage.getItem(parentKey(kind))) storePrefs(kind, a.prefs);
         pages.set(kind, a.page);
         mark(kind, true);
       }
@@ -205,6 +234,7 @@ export function useWidget(
     for (const kind of Object.keys(types))
       if (saved.includes(kind)) void toggle(kind, true);
     return () => {
+      publish.current = () => {};
       observe.disconnect();
       off();
       clearInterval(tick);
@@ -220,51 +250,61 @@ export function useWidget(
       (kind: string) => void toggle(kind, !opened.includes(kind)),
     );
   }, [opened, pending]);
-  return (
-    <div className="widgetSwitches">
-      {Object.entries(types).map(([kind, name]) => (
-        <button
-          type="button"
-          key={kind}
-          role="switch"
-          aria-label={name + "小组件"}
-          aria-checked={opened.includes(kind)}
-          disabled={pending.includes(kind)}
-          onClick={() => void toggle(kind, !opened.includes(kind))}
-        >
-          {name}
-          <i />
-        </button>
-      ))}
-      <p>
-        {native
-          ? "小组件显示在桌面上，始终位于应用窗口下方。"
-          : "浏览器可单独预览，桌面版支持同时打开。"}
-      </p>
-    </div>
-  );
+  return {
+    opened,
+    pending,
+    toggle,
+    storePrefs,
+    resetLayout,
+    preferences: parentPrefs,
+  };
 }
+export type WidgetControls = ReturnType<typeof useWidget>;
 
-const defaults = {
-  page: "today",
+export const defaults = {
   locked: false,
   mode: "dark",
   opacity: 90,
   size: 15,
   dates: true,
 };
+export type WidgetPrefs = typeof defaults;
+const layoutKey = "bear-widget-layout";
+const layoutRevision = () => Number(localStorage.getItem(layoutKey)) || 0;
+const parentKey = (kind: string) => "bear-widget-prefs-" + kind;
+
+function validPrefs(p: Partial<WidgetPrefs>): WidgetPrefs {
+  return {
+    mode:
+      p.mode && ["dark", "light", "theme"].includes(p.mode)
+        ? p.mode
+        : defaults.mode,
+    size: p.size && [13, 15, 17, 19].includes(p.size) ? p.size : defaults.size,
+    opacity:
+      typeof p.opacity === "number" && p.opacity >= 35 && p.opacity <= 100
+        ? p.opacity
+        : defaults.opacity,
+    dates: typeof p.dates === "boolean" ? p.dates : defaults.dates,
+    locked: p.locked === true,
+  };
+}
 function readPrefs(kind: string) {
   try {
-    const saved = JSON.parse(
-      localStorage.getItem("bear-widget-" + kind) || "{}",
+    const p = JSON.parse(localStorage.getItem("bear-widget-" + kind) || "{}");
+    return {
+      ...validPrefs(p),
+      page: typeof p.page === "string" ? p.page : "today",
+    };
+  } catch {
+    return { ...defaults, page: "today" };
+  }
+}
+function parentPrefs(kind: string) {
+  try {
+    return validPrefs(
+      JSON.parse(localStorage.getItem(parentKey(kind)) || "null") ||
+        readPrefs(kind),
     );
-    // Keep settings owned by this version. Older widgets saved a pin flag.
-    return Object.fromEntries(
-      Object.entries(defaults).map(([key, fallback]) => [
-        key,
-        typeof saved?.[key] === typeof fallback ? saved[key] : fallback,
-      ]),
-    ) as typeof defaults;
   } catch {
     return defaults;
   }
@@ -279,72 +319,36 @@ export function Widget({
   kind: string;
 }) {
   const [data, setData] = useState<View>();
-  const [opt, update] = useState(() => readPrefs(kind));
+  const [opt, update] = useState(() =>
+    bridge ? readPrefs(kind) : { ...readPrefs(kind), ...parentPrefs(kind) },
+  );
   const [selectedDate, pickDate] = useState("");
   const source = kind === "task" ? opt.page : kind;
   const [menu, toggle] = useState("");
-  // Restore only a visible position, including after a display is unplugged.
+  const [slot, setSlot] = useState<number>();
+  const [layout, setLayout] = useState<number>();
+  const locked = useRef(opt.locked);
+  locked.current = opt.locked;
   useEffect(() => {
-    if (!bridge) return;
-    const key = "bear-widget-position-" + kind;
-    try {
-      const { x, y, w, h } = JSON.parse(localStorage.getItem(key) || "{}");
-      if (!w) {
-        const n = Object.keys(types).indexOf(kind);
-        const right = Math.max(0, screen.availWidth - window.innerWidth - 20);
-        const bottom = Math.max(
-          0,
-          screen.availHeight - window.innerHeight - 24,
-        );
-        // Leave the centre clear so that other switches stay accessible.
-        rt.WindowSetPosition(
-          n % 2 === 0 ? right : Math.min(20, right),
-          n === 4
-            ? Math.round(bottom / 2)
-            : n < 2
-              ? Math.min(24, bottom)
-              : bottom,
-        );
-      }
-      if (
-        [x, y, w, h].every(Number.isFinite) &&
-        w >= 280 &&
-        h >= 300 &&
-        x >= 0 &&
-        y >= 0 &&
-        x + w <= screen.availWidth &&
-        y + h <= screen.availHeight
-      ) {
-        rt.WindowSetSize(w, h);
-        rt.WindowSetPosition(x, y);
-      }
-    } catch {}
-    let reading = false;
-    const timer = setInterval(async () => {
-      if (reading || document.hidden) return;
-      reading = true;
-      try {
-        const { x, y } = await rt.WindowGetPosition();
-        if (x >= 0 && y >= 0)
-          localStorage.setItem(
-            key,
-            JSON.stringify({
-              x,
-              y,
-              w: window.innerWidth,
-              h: window.innerHeight,
-            }),
-          );
-      } finally {
-        reading = false;
-      }
-    }, 1500);
-    return () => clearInterval(timer);
+    if (bridge) void bridge.Slot().then(setSlot);
   }, []);
+  useEffect(() => {
+    if (slot === undefined || layout === undefined) return;
+    return positionWidget(kind, slot, layout, () => locked.current);
+  }, [kind, slot, layout]);
   const [error, report] = useState("");
   const [status, info] = useState("");
-  function change(p: Partial<typeof defaults>) {
+  function change(p: Partial<typeof opt>) {
     update((old) => ({ ...old, ...p }));
+    const { page, ...patch } = p;
+    if (Object.keys(patch).length) {
+      if (bridge) act({ kind: "preferences", patch });
+      else
+        localStorage.setItem(
+          parentKey(kind),
+          JSON.stringify(validPrefs({ ...opt, ...patch })),
+        );
+    }
   }
   function act(a: Action) {
     if (bridge)
@@ -357,13 +361,15 @@ export function Widget({
     if (!bridge) return;
     document.documentElement.classList.add("floating");
     return rt.EventsOn("widget-data", (raw: string) => {
-      const v: View = JSON.parse(raw);
+      const v: View & { prefs: WidgetPrefs; layout: number } = JSON.parse(raw);
+      setLayout(v.layout);
+      update((old) => ({ ...old, ...validPrefs(v.prefs) }));
       document.documentElement.dataset.theme = v.theme;
       setData(v);
     });
   }, []);
   useEffect(() => {
-    if (bridge) act({ kind: "ready", page: source });
+    if (bridge) act({ kind: "ready", page: source, prefs: validPrefs(opt) });
   }, [source]);
   useEffect(() => {
     localStorage.setItem("bear-widget-" + kind, JSON.stringify(opt));
@@ -517,17 +523,19 @@ export function Widget({
               ))}
             </select>
           </label>
-          <label>
-            显示日期
-            <input
-              type="checkbox"
-              checked={opt.dates}
-              onChange={(e) => change({ dates: e.target.checked })}
-            />
-          </label>
+          {page !== "habit" && (
+            <label>
+              显示日期
+              <input
+                type="checkbox"
+                checked={opt.dates}
+                onChange={(e) => change({ dates: e.target.checked })}
+              />
+            </label>
+          )}
           <button
             onClick={() => {
-              update(defaults);
+              change({ ...defaults, page: "today" });
               toggle("");
             }}
           >
@@ -624,7 +632,7 @@ export function Widget({
                   <div className="countRow" key={r.id}>
                     <div>
                       {r.title}
-                      <small>{r.date}</small>
+                      {opt.dates && <small>{r.date}</small>}
                     </div>
                     <b>
                       {n === 0
