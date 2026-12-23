@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android"]') }}
-    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || matrix.platform == 'darwin-arm64' && 'macos-26' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || matrix.platform == 'darwin-arm64' && 'macos-26-intel' || 'ubuntu-24.04' }}
     timeout-minutes: 80
     defaults:
       run:
@@ -47,7 +47,13 @@ jobs:
           node --test installer/client/release.test.mjs tests/delta.mjs
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
-          if [[ "$TARGET" == desktop ]]; then test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"; fi
+          if [[ "$PLATFORM" == darwin-arm64 ]]; then
+            test "$(go env GOOS)" = darwin
+            test "$(GOARCH=arm64 go env GOARCH)" = arm64
+            xcrun --sdk macosx --show-sdk-path
+          elif [[ "$TARGET" == desktop ]]; then
+            test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"
+          fi
       - name: Install Linux dependencies from the fastest available mirror
         if: matrix.platform == 'linux-amd64'
         run: bash tools/ci-linux-deps.sh
@@ -76,6 +82,9 @@ jobs:
             export BEAR_PUBLIC_URL="https://pr-${GITHUB_RUN_ID}.invalid"
           fi
           test -n "$BEAR_PUBLIC_URL" || { echo "::error::Missing BEAR_PUBLIC_URL"; exit 1; }
+          if [[ "$PLATFORM" == darwin-arm64 ]]; then
+            export GOARCH=arm64
+          fi
           if [[ "$TARGET" != android ]]; then
             node installer/clients.mjs --reuse-web --targets "$TARGET"
             # Reuse the same Apple runner and web bundle for mobile validation.
