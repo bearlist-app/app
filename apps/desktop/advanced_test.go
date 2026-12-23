@@ -27,7 +27,7 @@ func TestMultipleAlerts(t *testing.T) {
 	}
 }
 func TestServiceAdapters(t *testing.T) {
-	a := App{dir: t.TempDir()}
+	a := featureApp(t, true)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
 			fmt.Fprint(w, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")

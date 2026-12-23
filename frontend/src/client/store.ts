@@ -69,6 +69,14 @@ async function flush() {
   } while (true);
 }
 export function save(items: Item[], dirty = true) {
+  if (dirty && !state.member.allowed.team) {
+    const prior = new Map(state.items.filter(isTeam).map(item => [item.id,item]));
+    const next = items.filter(isTeam);
+    if (prior.size !== next.length || next.some(item => prior.get(item.id)?.rev !== item.rev)) {
+      window.dispatchEvent(new CustomEvent("bear-error", {detail:"共享协作需要 VIP，已有清单仅供查看"}));
+      return;
+    }
+  }
   set({ items, pending: dirty || state.pending });
   if (!writing)
     writing = flush().finally(() => {

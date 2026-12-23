@@ -87,7 +87,7 @@ async function main() {
               JSON.stringify(
                 op.startsWith("member/")
                   ? {
-                      vip: true,
+                      vip: !!window.paid,
                       revision: 1,
                       until: Date.now() + 86400000,
                       now: Date.now(),
@@ -95,7 +95,7 @@ async function main() {
                       vipOnly: {},
                       prices: {},
                       channels: [],
-                      allowed: {},
+                      allowed: window.paid ? {assistant:true,team:true,integrations:true,stats:true,timeline:true} : {},
                     }
                   : { legacy: true },
               ),
@@ -109,7 +109,15 @@ async function main() {
     await p.locator('[title="全部功能"]').click();
     assert.equal(await p.getByText("桌面小组件", { exact: true }).count(), 0);
     assert.equal(await p.locator('[title="桌面小组件"]').count(), 0);
-    await p.getByText("AI 助手", { exact: true }).click();
+    if (shots) await p.screenshot({path:path.join(shots,"vip-modules.png")});
+    for (const label of ["共享协作","AI 助手","第三方关联"]) {
+      await p.locator("button").filter({hasText:label}).locator(".vipLabel").waitFor();
+    }
+    await p.locator("button").filter({hasText:"AI 助手"}).filter({has:p.locator(".vipLabel")}).click();
+    await p.locator(".membership.featured").waitFor();
+    assert.equal(await p.locator(".ai-settings").count(),0);
+    await p.evaluate(()=>{window.paid=true;window.dispatchEvent(new Event("focus"))});
+    await p.locator(".membership.featured").waitFor({state:"hidden"});
     const settings = p.getByText("模型设置", { exact: true });
     const service = p.getByLabel("服务商");
     const apiKey = p.getByLabel("API Key");

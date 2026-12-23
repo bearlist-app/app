@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ICAL from "ical.js";
 import { FileDown, RefreshCw } from "lucide-react";
-import { api, get, save } from "./store";
+import { api, get, save, subscribe, requestAccount } from "./store";
 import { make, change, remove, shift, dateKey, type Item } from "./model";
 export const native = api as typeof api & {
   ShowWidget(kind: string): Promise<void>;
@@ -90,7 +90,7 @@ export function readCalendar(raw: string, sub = false) {
 }
 let doing = false;
 export async function refreshCalendar() {
-  if (!native || doing) return;
+  if (!native || doing || !get().member.allowed.integrations) return;
   doing = true;
   try {
     const data = await native.CalendarData();
@@ -134,11 +134,23 @@ export function startCalendar() {
         new CustomEvent("bear-error", { detail: String(e) }),
       ),
     );
-  void run();
+  let enabled = get().member.allowed.integrations;
+  subscribe(() => {
+    const next = get().member.allowed.integrations;
+    if (enabled === next) return;
+    enabled = next;
+    if (enabled) void run();
+  });
+  if (enabled) void run();
   window.setInterval(run, 1800000);
 }
 const toTime = (s: string) => ICAL.Time.fromString(s, null);
-function exportCalendar() {
+async function verifyCalendarAccess() {
+  const access = await requestAccount("", "member/access");
+  if (access.allowed?.integrations !== true) throw Error("第三方关联需要 VIP");
+}
+async function exportCalendar() {
+  await verifyCalendarAccess();
   const cal = new ICAL.Component("vcalendar");
   cal.updatePropertyWithValue("version", "2.0");
   cal.updatePropertyWithValue("prodid", "-//BearList//CN");
@@ -203,6 +215,7 @@ export function Integrations() {
               const f = e.target.files?.[0];
               if (f)
                 void run(async () => {
+                  await verifyCalendarAccess();
                   const rows = readCalendar(await f.text());
                   save([...rows, ...get().items]);
                   return rows.length;

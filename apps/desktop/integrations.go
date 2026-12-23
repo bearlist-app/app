@@ -66,6 +66,11 @@ func (a *App) SetService(name, value string) error {
 	if name != "wechat" && name != "calendar" {
 		return errors.New("不支持的服务")
 	}
+	if strings.TrimSpace(value) != "" {
+		if e := a.requireFeature("integrations"); e != nil {
+			return e
+		}
+	}
 	integrationMu.Lock()
 	defer integrationMu.Unlock()
 	file := filepath.Join(a.profileDir(), name+".dat")
@@ -107,6 +112,9 @@ var external = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http
 func (a *App) CalendarData() (string, error) {
 	address, e := a.service("calendar")
 	if e != nil || address == "" {
+		return "", e
+	}
+	if e := a.requireFeature("integrations"); e != nil {
 		return "", e
 	}
 	res, e := external.Get(address)

@@ -69,19 +69,21 @@ export function Quick({
       />
       {!note && (
         <>
-          <VoiceQuick
-            title={title}
-            date={date}
-            priority={priority}
-            list={list}
-            configure={configureAI}
-            restore={setTitle}
-            reset={() => {
-              setTitle("");
-              setPriority(0);
-              setDate("");
-            }}
-          />
+          {get().member.allowed.assistant && (
+            <VoiceQuick
+              title={title}
+              date={date}
+              priority={priority}
+              list={list}
+              configure={configureAI}
+              restore={setTitle}
+              reset={() => {
+                setTitle("");
+                setPriority(0);
+                setDate("");
+              }}
+            />
+          )}
           <label className="pick" title="安排日期">
             {date && date !== today && pretty(date).split(" ")[0]}
             <CalendarDays />

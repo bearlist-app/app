@@ -1,3 +1,4 @@
+import { requestAccount } from "../client/store";
 import { dateKey } from "../client/model";
 
 // Keep the key in memory only. Never write it into the synced profile or a URL.
@@ -19,12 +20,17 @@ function endpoint(raw: string) {
   return url.href.replace(/\/+$/, "");
 }
 
+async function verifyAssistant() {
+  const access = await requestAccount("", "member/access");
+  if (access.allowed?.assistant !== true) throw Error("AI 助手需要 VIP");
+}
 async function request(
   base: string,
   path: string,
   body?: FormData | string,
   key = "",
 ) {
+  await verifyAssistant();
   const url = endpoint(base);
   if (!key) {
     if (url !== saved.base) throw Error("服务商已变更，请重新配置");
@@ -63,10 +69,12 @@ export const mobileAI = {
   },
   async SetAI(base: string, chat: string, audio: string, key: string) {
     if (!base) return clearAssistant();
+    await verifyAssistant();
     if (!chat && !audio) throw Error("请填写对话模型或转写模型");
     saved = { base: endpoint(base), chat, audio, key };
   },
   async SetAIModel(base: string, chat: string) {
+    await verifyAssistant();
     if (base !== saved.base || !chat) throw Error("请重新配置模型");
     saved = { ...saved, chat };
   },

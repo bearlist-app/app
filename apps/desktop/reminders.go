@@ -134,6 +134,9 @@ func (a *App) reminders(ctx context.Context) {
 			text := strings.Join(lines, "\n")
 			if token, _ := a.service("wechat"); token != "" {
 				go func() {
+					if a.requireFeature("integrations") != nil {
+						return
+					}
 					if e := push(external, "https://www.pushplus.plus/send", token, text); e != nil {
 						runtime.EventsEmit(ctx, "push-error", e.Error())
 					}

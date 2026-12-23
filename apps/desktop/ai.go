@@ -66,6 +66,9 @@ func (a *App) SetAI(base, chat, audio, key string) error {
 		}
 		return err
 	}
+	if err := a.requireFeature("assistant"); err != nil {
+		return err
+	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if !validAIBase(base) {
 		return errors.New("请使用 HTTPS 接口根地址，不能包含凭据、查询或片段。仅本机回环地址允许 HTTP")
@@ -97,6 +100,9 @@ func (a *App) SetAIModel(base, model string) error {
 func (a *App) AIModels(base, key string) ([]string, error) {
 	if !a.allowed() {
 		return nil, errLogin
+	}
+	if err := a.requireFeature("assistant"); err != nil {
+		return nil, err
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if !validAIBase(base) {
@@ -175,6 +181,9 @@ func (c aiSettings) post(endpoint, contentType string, body io.Reader, target an
 }
 
 func (a *App) AskAI(base, mode, message string) (string, error) {
+	if err := a.requireFeature("assistant"); err != nil {
+		return "", err
+	}
 	c, err := a.readAI()
 	if err != nil {
 		return "", err
@@ -211,6 +220,9 @@ func (a *App) AskAI(base, mode, message string) (string, error) {
 }
 
 func (a *App) TranscribeAI(base, extension, data string) (string, error) {
+	if err := a.requireFeature("assistant"); err != nil {
+		return "", err
+	}
 	c, err := a.readAI()
 	if err != nil {
 		return "", err

@@ -14,7 +14,7 @@ import (
 )
 
 func TestAIModels(t *testing.T) {
-	app := App{dir: t.TempDir()}
+	app := featureApp(t, true)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer test-only" {
 			t.Error("unexpected discovery request")
@@ -56,7 +56,7 @@ func TestAIModels(t *testing.T) {
 
 func TestAIIntegration(t *testing.T) {
 	const key = "test-key-never-expose"
-	app := App{dir: t.TempDir()}
+	app := featureApp(t, true)
 	for _, bad := range []string{"http://example.org", "https://example.org?a=1", "https://me:pass@example.org", "https://example.org/#abc"} {
 		if app.SetAI(bad, "chat", "", key) == nil {
 			t.Fatal("bad URL", bad)

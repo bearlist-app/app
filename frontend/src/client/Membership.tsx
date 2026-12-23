@@ -120,7 +120,9 @@ export function Membership({
             {Object.entries({
               timeline: "时间线",
               stats: "数据统计",
-              team: "桌面端新建协作清单",
+              team: "共享协作",
+              assistant: "AI 助手",
+              integrations: "第三方关联",
             })
               .filter(([k]) => m.vipOnly[k])
               .map(([, t]) => t)

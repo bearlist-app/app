@@ -178,7 +178,7 @@ async function test() {
                 CalendarData: async () => "",
                 Services: async () => ({}),
                 AccountRequest: async () =>
-                  JSON.stringify({ legacy: true, allowed: {}, vipOnly: {} }),
+                  JSON.stringify({ legacy: true, vip: true, orders: [], allowed: { assistant:true }, vipOnly: {} }),
                 AISettings: async () => window.config,
                 TranscribeAI: async (base, ext, data) => {
                   window.transfers++;
@@ -208,6 +208,10 @@ async function test() {
           break;
         await new Promise((r) => setTimeout(r, 150));
       }
+      // Exercise the mobile voice flow with an entitled test account.
+      await p.route(/\/member\/(status|access)$/, route => route.fulfill({
+        json: {vip:true, orders:[], vipOnly:{assistant:true}, allowed:{assistant:true}, revision:1},
+      }));
       await p.goto(base + "/app");
       await p.locator("[name=username]").fill("test");
       await p.locator("[name=password]").fill(pass);
