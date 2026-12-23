@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
   <Product Id="*" Name="小熊清单" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="BearList" UpgradeCode="D35E95BF-7592-427C-A448-B58D0D644AD9">
     <Package Description="小熊清单" Manufacturer="BearList" InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" SummaryCodepage="936"/>
     <MajorUpgrade DowngradeErrorMessage="已安装较新版本的小熊清单。" AllowSameVersionUpgrades="yes"/>
+    <!-- Closing the window only hides it to the tray. Never force-terminate unsaved work. -->
+    <util:CloseApplication Id="PromptForTrayExit" Target="小熊清单.exe" CloseMessage="no"
+        PromptToContinue="yes" RebootPrompt="no" Sequence="1"
+        Description="小熊清单仍在运行。请保存工作，右键单击任务栏托盘中的小熊清单图标，选择「退出」，再点击「重试」。关闭主窗口只会隐藏到托盘。">
+      NOT (REMOVE~="ALL") AND UILevel &gt; 3
+    </util:CloseApplication>
+    <util:CloseApplication Id="CheckForTrayExit" Target="小熊清单.exe" CloseMessage="no"
+        Property="BEARLIST_RUNNING" RebootPrompt="no" Sequence="2">
+      NOT (REMOVE~="ALL")
+    </util:CloseApplication>
+    <CustomAction Id="BlockRunningClient" Error="小熊清单仍在运行，安装已停止。请从系统托盘退出小熊清单后重新安装。"/>
+    <InstallExecuteSequence>
+      <Custom Action="WixCloseApplications" Before="InstallValidate">NOT (REMOVE~="ALL")</Custom>
+      <Custom Action="BlockRunningClient" After="WixCloseApplications">BEARLIST_RUNNING AND NOT (REMOVE~="ALL")</Custom>
+    </InstallExecuteSequence>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
     <Icon Id="BearList.ico" SourceFile="apps\desktop\resources\bear.ico"/>
     <Property Id="ARPPRODUCTICON" Value="BearList.ico"/>
