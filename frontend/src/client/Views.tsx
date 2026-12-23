@@ -18,18 +18,18 @@ import { get, edit, save } from "./store";
 import { Tick, FlagPick } from "./Editor";
 export function Quick({
   note = false,
-  defaultDate,
+  today,
   list,
   open,
 }: {
   note?: boolean;
-  defaultDate: string;
+  today: string;
   list: string;
   open: (id: string) => void;
 }) {
   const [title, setTitle] = useState(""),
     [priority, setPriority] = useState(0),
-    [date, setDate] = useState(defaultDate);
+    [date, setDate] = useState("");
   return (
     <form
       className="quick"
@@ -50,7 +50,7 @@ export function Quick({
         save([item, ...get().items]);
         setTitle("");
         setPriority(0);
-        setDate(defaultDate);
+        setDate("");
         open(item.id);
       }}
     >
@@ -67,12 +67,12 @@ export function Quick({
       {!note && (
         <>
           <label className="pick" title="安排日期">
-            {date && date !== defaultDate && pretty(date).split(" ")[0]}
+            {date && date !== today && pretty(date).split(" ")[0]}
             <CalendarDays />
             <input
               type="date"
               aria-label="安排日期"
-              value={date}
+              value={date || today}
               onChange={(e) => setDate(e.target.value)}
             />
           </label>
@@ -102,7 +102,8 @@ export function Group({
   selected,
   open,
   red = false,
-}: { title: string; red?: boolean } & ViewProps) {
+  showToday = false,
+}: { title: string; red?: boolean; showToday?: boolean } & ViewProps) {
   const [collapsed, set] = useState(false);
   const [limit, more] = useState(150);
   if (!rows.length) return null;
@@ -124,7 +125,11 @@ export function Group({
           const list = lists.find((l) => l.id === r.list);
           const remark = !r.isNote && r.note?.trim();
           const date =
-            r.date && r.date !== today ? pretty(r.date).split(" ")[0] : "";
+            r.date === today && showToday
+              ? "今天"
+              : r.date && r.date !== today
+                ? pretty(r.date).split(" ")[0]
+                : "";
           const until =
             r.endDate && r.endDate !== r.date
               ? pretty(r.endDate).split(" ")[0]

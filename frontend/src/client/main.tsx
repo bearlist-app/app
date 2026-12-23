@@ -226,6 +226,7 @@ function App() {
       lists={lists}
       selected={id}
       open={open}
+      showToday={page === "inbox" || !!active}
       red={red}
     />
   );
@@ -519,9 +520,9 @@ function App() {
         )}
         {quick && (
           <Quick
-            key={view + today}
+            key={"quick-" + view}
             note={page === "notes"}
-            defaultDate={["today", "week"].includes(page) ? today : ""}
+            today={today}
             list={active?.id || "inbox"}
             open={open}
           />
