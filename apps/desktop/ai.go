@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -47,6 +48,12 @@ func (a *App) AISettings() ([]string, error) {
 	return []string{c.URL, c.Chat, c.Audio}, err
 }
 
+func validAIBase(base string) bool {
+	u, err := url.Parse(base)
+	return err == nil && u.Hostname() != "" && u.User == nil && !strings.ContainsAny(base, "?#") &&
+		(u.Scheme == "https" || (u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1")))
+}
+
 func (a *App) SetAI(base, chat, audio, key string) error {
 	if !a.allowed() {
 		return errLogin
@@ -60,9 +67,7 @@ func (a *App) SetAI(base, chat, audio, key string) error {
 		return err
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
-	u, err := url.Parse(base)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(base, "?#") ||
-		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) {
+	if !validAIBase(base) {
 		return errors.New("请使用 HTTPS 接口根地址，不能包含凭据、查询或片段。仅本机回环地址允许 HTTP")
 	}
 	c := aiSettings{base, strings.TrimSpace(chat), strings.TrimSpace(audio), strings.TrimSpace(key)}
@@ -78,6 +83,70 @@ func (a *App) SetAI(base, chat, audio, key string) error {
 		return err
 	}
 	return syncdb.Write(path, b)
+}
+
+// Only a matching saved endpoint can reuse a credential. Never return it to the WebView.
+func (a *App) SetAIModel(base, model string) error {
+	c, err := a.readAI()
+	if err != nil || c.URL != base || c.Key == "" || strings.TrimSpace(model) == "" {
+		return errors.New("请重新填写 API Key")
+	}
+	return a.SetAI(base, model, c.Audio, c.Key)
+}
+
+func (a *App) AIModels(base, key string) ([]string, error) {
+	if !a.allowed() {
+		return nil, errLogin
+	}
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if !validAIBase(base) {
+		return nil, errors.New("请检查服务地址")
+	}
+	key = strings.TrimSpace(key)
+	if key == "" {
+		c, err := a.readAI()
+		if err != nil || c.URL != base || c.Key == "" {
+			return nil, errors.New("请先填写 API Key")
+		}
+		key = c.Key
+	}
+	req, err := http.NewRequest(http.MethodGet, base+"/models", nil)
+	if err != nil {
+		return nil, errors.New("请检查服务地址")
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Accept", "application/json")
+	client := http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("暂时无法连接服务商")
+	}
+	defer res.Body.Close()
+	if res.StatusCode == 401 || res.StatusCode == 403 {
+		return nil, errors.New("请检查 API Key 和模型列表权限")
+	}
+	if res.StatusCode != 200 {
+		return nil, fmt.Errorf("模型列表暂不可用（HTTP %d）", res.StatusCode)
+	}
+	var list struct{ Data []struct{ ID string } }
+	b, err := io.ReadAll(io.LimitReader(res.Body, (2<<20)+1))
+	if err != nil || len(b) > 2<<20 || json.Unmarshal(b, &list) != nil {
+		return nil, errors.New("模型列表格式不兼容")
+	}
+	var ids []string
+	seen := map[string]bool{}
+	for _, m := range list.Data {
+		id := strings.TrimSpace(m.ID)
+		if id != "" && len(id) <= 256 && !strings.ContainsAny(id, "\r\n\t") && !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	if len(ids) == 0 {
+		return nil, errors.New("服务商没有返回可用模型")
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func (c aiSettings) post(endpoint, contentType string, body io.Reader, target any) error {
