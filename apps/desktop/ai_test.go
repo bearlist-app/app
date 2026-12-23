@@ -14,7 +14,7 @@ import (
 )
 
 func TestAIModels(t *testing.T) {
-	app := App{dir: t.TempDir()}
+	app := featureApp(t, true)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer test-only" {
 			t.Error("unexpected discovery request")
@@ -56,7 +56,7 @@ func TestAIModels(t *testing.T) {
 
 func TestAIIntegration(t *testing.T) {
 	const key = "test-key-never-expose"
-	app := App{dir: t.TempDir()}
+	app := featureApp(t, true)
 	for _, bad := range []string{"http://example.org", "https://example.org?a=1", "https://me:pass@example.org", "https://example.org/#abc"} {
 		if app.SetAI(bad, "chat", "", key) == nil {
 			t.Fatal("bad URL", bad)
@@ -124,5 +124,36 @@ func TestAIIntegration(t *testing.T) {
 	}
 	if _, err = app.readAI(); !os.IsNotExist(err) {
 		t.Fatal("settings not removed", err)
+	}
+}
+
+func TestAssistantScenes(t *testing.T) {
+	a := featureApp(t, true)
+	const url = "https://api.example.org/v1"
+	if err := a.SetAI(url, "plan", "legacy", "old"); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := a.readScene("tasks"); err != nil || c.Audio != "legacy" {
+		t.Fatal("legacy settings lost")
+	}
+	for _, mode := range []string{"tasks", "summary"} {
+		if err := a.SaveScene(mode, url, mode, "asr", mode, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a.SaveScene("tasks", "https://another.example.org", "m", "asr", "", true) == nil || a.SaveScene("../bad", url, "m", "asr", "key", false) == nil {
+		t.Fatal("untrusted scene")
+	}
+	for _, mode := range []string{"plan", "tasks", "summary"} {
+		c, err := a.readScene(mode)
+		if err != nil || c.Chat != mode || (mode != "plan" && c.Key != mode) {
+			t.Fatal("scene overwritten", mode)
+		}
+	}
+	if err := a.SaveScene("tasks", "", "", "", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := a.readScene("tasks"); err != nil || c != (aiSettings{}) {
+		t.Fatal("cleared scene reused credentials", err)
 	}
 }

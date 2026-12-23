@@ -91,7 +91,7 @@ export function DesktopPairing({
             size={224}
             marginSize={4}
           />
-          <strong>用手机上的小熊清单扫一扫</strong>
+          <strong>用手机上的小熊日程扫一扫</strong>
           <small>
             登录后点击右上角的扫一扫，在手机上确认登录。二维码 3 分钟有效。
           </small>
@@ -185,7 +185,7 @@ function Camera({ read }: { read: (id: string) => void }) {
           const id = readPairLink(qr.data);
           if (id) read(id);
           else
-            fail("这不是当前服务的登录二维码，请扫描电脑上小熊清单的登录码。");
+            fail("这不是当前服务的登录二维码，请扫描电脑上小熊日程的登录码。");
           return;
         }
       }
@@ -210,7 +210,7 @@ function Camera({ read }: { read: (id: string) => void }) {
         stop();
         if (!stopped)
           fail(
-            "无法打开摄像头。请允许相机权限，或在手机浏览器中打开小熊清单重试。",
+            "无法打开摄像头。请允许相机权限，或在手机浏览器中打开小熊日程重试。",
           );
       }
     };
@@ -254,7 +254,7 @@ function Camera({ read }: { read: (id: string) => void }) {
             playsInline
             aria-label="扫码取景框"
           />
-          <p>将电脑上的小熊清单登录二维码放入取景框</p>
+          <p>将电脑上的小熊日程登录二维码放入取景框</p>
         </>
       )}
     </>
@@ -352,7 +352,7 @@ export function PhonePairing({
         <>
           <CheckCircle2 className="pairSymbol" />
           <h2>已确认登录</h2>
-          <p>请回到电脑上继续使用小熊清单。</p>
+          <p>请回到电脑上继续使用小熊日程。</p>
         </>
       ) : error ? (
         <p role="alert">{error}</p>

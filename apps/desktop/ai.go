@@ -27,8 +27,26 @@ func (a *App) readAI() (aiSettings, error) {
 	if !a.allowed() {
 		return aiSettings{}, errLogin
 	}
+	return a.readScene("plan")
+}
+func sceneFile(mode string) string {
+	switch mode {
+	case "tasks", "summary":
+		return "assistant-" + mode + ".dat"
+	case "plan":
+		return "assistant.dat"
+	}
+	return ""
+}
+func (a *App) readScene(mode string) (aiSettings, error) {
+	if !a.allowed() || sceneFile(mode) == "" {
+		return aiSettings{}, errLogin
+	}
 	var settings aiSettings
-	data, err := os.ReadFile(filepath.Join(a.profileDir(), "assistant.dat"))
+	data, err := os.ReadFile(filepath.Join(a.profileDir(), sceneFile(mode)))
+	if os.IsNotExist(err) && mode != "plan" {
+		return a.readAI()
+	}
 	if err != nil {
 		return settings, err
 	}
@@ -41,7 +59,10 @@ func (a *App) readAI() (aiSettings, error) {
 }
 
 func (a *App) AISettings() ([]string, error) {
-	c, err := a.readAI()
+	return a.SceneSettings("plan")
+}
+func (a *App) SceneSettings(mode string) ([]string, error) {
+	c, err := a.readScene(mode)
 	if os.IsNotExist(err) {
 		return []string{"", "", ""}, nil
 	}
@@ -55,15 +76,35 @@ func validAIBase(base string) bool {
 }
 
 func (a *App) SetAI(base, chat, audio, key string) error {
+	return a.SaveScene("plan", base, chat, audio, key, false)
+}
+func (a *App) SaveScene(mode, base, chat, audio, key string, reuse bool) error {
+	if sceneFile(mode) == "" {
+		return errors.New("不支持的场景")
+	}
+	if reuse {
+		c, err := a.readScene(mode)
+		if err != nil || c.URL != base || c.Key == "" || key != "" {
+			return errors.New("请重新填写 API Key")
+		}
+		key = c.Key
+	}
 	if !a.allowed() {
 		return errLogin
 	}
-	path := filepath.Join(a.profileDir(), "assistant.dat")
+	path := filepath.Join(a.profileDir(), sceneFile(mode))
 	if base == "" {
+		// A missing scene inherits legacy preferences. An explicit clear must not.
+		if mode != "plan" {
+			return writeAISettings(path, aiSettings{})
+		}
 		err := os.Remove(path)
 		if os.IsNotExist(err) {
 			return nil
 		}
+		return err
+	}
+	if err := a.requireFeature("assistant"); err != nil {
 		return err
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
@@ -74,6 +115,9 @@ func (a *App) SetAI(base, chat, audio, key string) error {
 	if c.Chat == "" && c.Audio == "" {
 		return errors.New("请至少填写一种模型名称")
 	}
+	return writeAISettings(path, c)
+}
+func writeAISettings(path string, c aiSettings) error {
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -95,8 +139,14 @@ func (a *App) SetAIModel(base, model string) error {
 }
 
 func (a *App) AIModels(base, key string) ([]string, error) {
+	return a.SceneModels("plan", base, key)
+}
+func (a *App) SceneModels(mode, base, key string) ([]string, error) {
 	if !a.allowed() {
 		return nil, errLogin
+	}
+	if err := a.requireFeature("assistant"); err != nil {
+		return nil, err
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if !validAIBase(base) {
@@ -104,7 +154,7 @@ func (a *App) AIModels(base, key string) ([]string, error) {
 	}
 	key = strings.TrimSpace(key)
 	if key == "" {
-		c, err := a.readAI()
+		c, err := a.readScene(mode)
 		if err != nil || c.URL != base || c.Key == "" {
 			return nil, errors.New("请先填写 API Key")
 		}
@@ -175,7 +225,10 @@ func (c aiSettings) post(endpoint, contentType string, body io.Reader, target an
 }
 
 func (a *App) AskAI(base, mode, message string) (string, error) {
-	c, err := a.readAI()
+	if err := a.requireFeature("assistant"); err != nil {
+		return "", err
+	}
+	c, err := a.readScene(mode)
 	if err != nil {
 		return "", err
 	}
@@ -211,7 +264,13 @@ func (a *App) AskAI(base, mode, message string) (string, error) {
 }
 
 func (a *App) TranscribeAI(base, extension, data string) (string, error) {
-	c, err := a.readAI()
+	return a.SceneTranscribe("tasks", base, extension, data)
+}
+func (a *App) SceneTranscribe(mode, base, extension, data string) (string, error) {
+	if err := a.requireFeature("assistant"); err != nil {
+		return "", err
+	}
+	c, err := a.readScene(mode)
 	if err != nil {
 		return "", err
 	}

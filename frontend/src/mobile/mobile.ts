@@ -171,7 +171,7 @@ async function verifyAccount(user: string, auth: string) {
     signal: AbortSignal.timeout(15000),
   });
   if (res.status === 401) return false;
-  if (!res.ok) throw Error("无法连接小熊清单服务器");
+  if (!res.ok) throw Error("无法连接小熊日程服务器");
   const data = await res.json();
   if (data.service !== "bearlist" || data.user !== user)
     throw Error("服务器验证失败");

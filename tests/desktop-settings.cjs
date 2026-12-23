@@ -87,7 +87,7 @@ async function main() {
               JSON.stringify(
                 op.startsWith("member/")
                   ? {
-                      vip: true,
+                      vip: !!window.paid,
                       revision: 1,
                       until: Date.now() + 86400000,
                       now: Date.now(),
@@ -95,7 +95,7 @@ async function main() {
                       vipOnly: {},
                       prices: {},
                       channels: [],
-                      allowed: {},
+                      allowed: window.paid ? {assistant:true,team:true,integrations:true,stats:true,timeline:true} : {},
                     }
                   : { legacy: true },
               ),
@@ -109,7 +109,15 @@ async function main() {
     await p.locator('[title="全部功能"]').click();
     assert.equal(await p.getByText("桌面小组件", { exact: true }).count(), 0);
     assert.equal(await p.locator('[title="桌面小组件"]').count(), 0);
-    await p.getByText("AI 助手", { exact: true }).click();
+    if (shots) await p.screenshot({path:path.join(shots,"vip-modules.png")});
+    for (const label of ["共享协作","AI 助手","第三方关联"]) {
+      await p.locator("button").filter({hasText:label}).locator(".vipLabel").waitFor();
+    }
+    await p.locator("button").filter({hasText:"AI 助手"}).filter({has:p.locator(".vipLabel")}).click();
+    await p.locator(".membership.featured").waitFor();
+    assert.equal(await p.locator(".ai-settings").count(),0);
+    await p.evaluate(()=>{window.paid=true;window.dispatchEvent(new Event("focus"))});
+    await p.locator(".membership.featured").waitFor({state:"hidden"});
     const settings = p.getByText("模型设置", { exact: true });
     const service = p.getByLabel("服务商");
     const apiKey = p.getByLabel("API Key");
@@ -122,7 +130,7 @@ async function main() {
     await service.selectOption("https://api.moonshot.cn/v1");
     assert.equal(await apiKey.inputValue(), "");
     await service.selectOption("");
-    await p.getByLabel("转写模型").fill("test-audio");
+    assert.equal(await p.getByLabel("转写模型").count(),0);
     await apiKey.fill("custom-only");
     await p.getByLabel("服务地址").fill("https://example.invalid");
     assert.equal(await apiKey.inputValue(), "");
@@ -164,6 +172,20 @@ async function main() {
     await p.getByText("清除配置和密钥").click();
     await service.waitFor({ state: "hidden" });
     assert.deepEqual(await p.evaluate(() => window.savedAI), ["", "", "", ""]);
+    for(const [label,expected] of [["语音添加","Qwen/Qwen3-8B"],["录音总结","Qwen/Qwen3-32B"]]){
+      await p.getByRole("button",{name:label,exact:true}).click();
+      await settings.click();
+      const popup=p.getByRole("dialog",{name:label+" · 模型设置"});
+      await popup.waitFor();
+      assert.equal(await service.inputValue(),"https://api.siliconflow.cn/v1");
+      assert.equal(await popup.getByLabel(label === "语音添加" ? "提取模型" : "总结模型").inputValue(),expected);
+      assert.equal(await p.getByLabel("转写模型").inputValue(),"FunAudioLLM/SenseVoiceSmall");
+      assert.equal(await service.locator("option").count(),2);
+      await apiKey.fill("test-only");
+      if(shots) await popup.screenshot({path:path.join(shots,label+".png")});
+      await p.keyboard.press("Escape");
+      await popup.waitFor({state:"hidden"});
+    }
     await p.locator('[title="设置"]').click();
     const dialog = p.locator(".settingsDialog");
     const tab = (name) =>

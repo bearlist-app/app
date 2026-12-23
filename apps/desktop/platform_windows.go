@@ -46,6 +46,14 @@ func platformOptions(o *options.App, main bool) {
 	o.Windows = &winopts.Options{WindowClassName: windowClass}
 	// Create the taskbar button only after Explorer can query both icons.
 	if main {
+		// WebView2 previously derived its profile directory from the executable name.
+		if dir, err := os.UserConfigDir(); err == nil {
+			legacy := filepath.Join(dir, "小熊清单.exe")
+			o.Windows.WebviewUserDataPath = filepath.Join(dir, "BearList", "MainWebView")
+			if info, err := os.Stat(legacy); err == nil && info.IsDir() {
+				o.Windows.WebviewUserDataPath = legacy
+			}
+		}
 		o.StartHidden = true
 		ready := o.OnDomReady
 		var shown sync.Once

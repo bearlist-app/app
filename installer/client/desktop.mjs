@@ -4,7 +4,9 @@ import { hash, read, run, win } from "./lib.mjs";
 
 export function desktop(cfg, out) {
   const os = win ? "windows" : process.platform;
-  const arch = process.arch === "x64" ? "amd64" : process.arch;
+  const arch = os === "darwin" && process.env.GOARCH === "arm64"
+    ? "arm64"
+    : process.arch === "x64" ? "amd64" : process.arch;
   const ext = { windows: "msi", darwin: "pkg", linux: "deb" }[os];
   if (!ext || !["amd64", "arm64"].includes(arch) || (win && arch !== "amd64"))
     throw Error("当前桌面平台暂不支持打包");
@@ -52,7 +54,7 @@ export function desktop(cfg, out) {
     binary = path.join(
       "build",
       target,
-      os === "linux" ? "bearlist" : "小熊清单.app/Contents/MacOS/BearList",
+      os === "linux" ? "bearlist" : "小熊日程.app/Contents/MacOS/BearList",
     );
     run("bash", ["installer/unix.sh", "--reuse-build"]);
   }

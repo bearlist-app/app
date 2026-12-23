@@ -52,9 +52,9 @@ func markWidget(kind string, on bool) {
 func runTray(ctx context.Context) {
 	startTray(func() {
 		systray.SetIcon(trayIcon)
-		systray.SetTooltip("小熊清单 · 单击打开，右键显示菜单")
+		systray.SetTooltip("小熊日程 · 单击打开，右键显示菜单")
 		systray.SetOnTapped(func() { go restoreWindow(ctx) })
-		show := systray.AddMenuItem("打开小熊清单", "")
+		show := systray.AddMenuItem("打开小熊日程", "")
 		add := systray.AddMenuItem("新建任务", "")
 		group := systray.AddMenuItem("桌面小组件", "勾选以打开，再次点击关闭")
 		widgetLock.Lock()
@@ -74,7 +74,7 @@ func runTray(ctx context.Context) {
 		}
 		widgetLock.Unlock()
 		systray.AddSeparator()
-		quit := systray.AddMenuItem("退出小熊清单", "关闭所有小组件，停止后台提醒和同步")
+		quit := systray.AddMenuItem("退出小熊日程", "关闭所有小组件，停止后台提醒和同步")
 		trayReady.Store(true)
 		go func() {
 			for {

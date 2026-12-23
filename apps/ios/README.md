@@ -1,4 +1,4 @@
-# 小熊清单 iOS
+# 小熊日程 iOS
 
 解压生成的工程包。在 Mac 上可先运行 `bash archive.sh --check`，使用 iOS 设备 SDK 编译并检查 arm64 程序、图标、版本、标识和服务地址。这一步无需证书，不生成可安装的 IPA。
 

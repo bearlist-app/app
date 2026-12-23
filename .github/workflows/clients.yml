@@ -1,4 +1,4 @@
-name: 小熊清单客户端
+name: 小熊日程客户端
 on:
   pull_request:
   push:
@@ -23,15 +23,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android","mobile"]') }}
-    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || (matrix.platform == 'darwin-arm64' || matrix.platform == 'mobile') && 'macos-15' || 'ubuntu-24.04' }}
+        platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android"]') }}
+    runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || matrix.platform == 'darwin-arm64' && 'macos-26-intel' || 'ubuntu-24.04' }}
     timeout-minutes: 80
     defaults:
       run:
         shell: bash
         working-directory: .
     env:
-      TARGET: ${{ matrix.platform == 'android' && 'android' || matrix.platform == 'mobile' && 'pwa,ios-source' || 'desktop' }}
+      TARGET: ${{ matrix.platform == 'android' && 'android' || 'desktop' }}
+      CHECK_MOBILE: ${{ matrix.platform == 'darwin-arm64' && !inputs.desktop_only && github.ref != 'refs/heads/codex/release/desktop' }}
       PLATFORM: ${{ matrix.platform }}
       RELEASE: 'false'
     steps:
@@ -46,7 +47,13 @@ jobs:
           node --test installer/client/release.test.mjs tests/delta.mjs
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
-          if [[ "$TARGET" == desktop ]]; then test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"; fi
+          if [[ "$PLATFORM" == darwin-arm64 ]]; then
+            test "$(go env GOOS)" = darwin
+            test "$(GOARCH=arm64 go env GOARCH)" = arm64
+            xcrun --sdk macosx --show-sdk-path
+          elif [[ "$TARGET" == desktop ]]; then
+            test "$(go env GOOS)-$(go env GOARCH)" = "$PLATFORM"
+          fi
       - name: Install Linux dependencies from the fastest available mirror
         if: matrix.platform == 'linux-amd64'
         run: bash tools/ci-linux-deps.sh
@@ -75,16 +82,26 @@ jobs:
             export BEAR_PUBLIC_URL="https://pr-${GITHUB_RUN_ID}.invalid"
           fi
           test -n "$BEAR_PUBLIC_URL" || { echo "::error::Missing BEAR_PUBLIC_URL"; exit 1; }
+          if [[ "$PLATFORM" == darwin-arm64 ]]; then
+            export GOARCH=arm64
+          fi
           if [[ "$TARGET" != android ]]; then
             node installer/clients.mjs --reuse-web --targets "$TARGET"
+            # Reuse the same Apple runner and web bundle for mobile validation.
+            if [[ "$CHECK_MOBILE" == true ]]; then
+              BEAR_OUTPUT=build/clients-ci-1 node installer/clients.mjs --reuse-web --targets pwa,ios-source
+            fi
           elif [[ "$RELEASE" != true ]]; then
             node installer/clients.mjs --reuse-web --targets android --init-android
           fi
       - name: Compile the exported iOS project for arm64
-        if: matrix.platform == 'mobile'
+        if: env.CHECK_MOBILE == 'true'
         run: |
           project=$(mktemp -d)
-          unzip -q build/clients/*/*-ios-xcode.zip -d "$project"
+          dirs=(build/clients-ci-1/*/)
+          test "${#dirs[@]}" = 1
+          (cd "${dirs[0]}" && test -s *-mobile-pwa.zip && test -s *-ios-xcode.zip && shasum -a 256 -c SHA256SUMS.txt)
+          unzip -q build/clients-ci-1/*/*-ios-xcode.zip -d "$project"
           bash "$project/archive.sh" --check
 
       - name: Check Windows signing configuration
@@ -160,7 +177,6 @@ jobs:
             linux-amd64) test -s *-linux-amd64.deb ;;
             darwin-arm64) test -s *-macos-arm64.pkg ;;
             android) test -s *.apk ;;
-            mobile) test -s *-mobile-pwa.zip; test -s *-ios-xcode.zip ;;
             *) exit 1 ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -168,5 +184,12 @@ jobs:
         with:
           name: client-${{ matrix.platform }}
           path: ./build/clients/
+          if-no-files-found: error
+          retention-days: 10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name != 'pull_request' && env.CHECK_MOBILE == 'true'
+        with:
+          name: client-mobile
+          path: ./build/clients-ci-1/
           if-no-files-found: error
           retention-days: 10
