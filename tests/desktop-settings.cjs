@@ -60,6 +60,16 @@ async function main() {
             Save: async () => {},
             CheckUpdate: async () => "",
             AISettings: async () => window.savedAI?.slice(0, 3) || ["", "", ""],
+            AIModels: async (url, key) => {
+              if (window.unavailable) throw Error("暂时不可用");
+              if (!key && url !== window.savedAI?.[0])
+                throw Error("错误的服务商");
+              return ["chat-next", "chat-lite"];
+            },
+            SetAIModel: async (url, model) => {
+              if (url !== window.savedAI[0]) throw Error("错误的服务商");
+              window.savedAI[1] = model;
+            },
             SetAI: async (...values) => {
               window.savedAI = values;
             },
@@ -135,10 +145,22 @@ async function main() {
       assert.equal(await service.inputValue(), url);
       assert.equal(await apiKey.inputValue(), "");
     }
+    const model = p.getByLabel("对话模型");
+    await model.selectOption("chat-next");
+    await save.click();
+    await service.waitFor({ state: "hidden" });
+    await settings.click();
+    assert.equal(await model.inputValue(), "chat-next");
+    assert.equal(await p.evaluate(() => window.savedAI[3]), "test-only");
+    await p.getByText(/已获取 2 个模型/).waitFor();
     if (shots)
       await p
         .locator(".ai-settings")
         .screenshot({ path: path.join(shots, "ai-providers.png") });
+    await p.evaluate(() => (window.unavailable = true));
+    await p.getByText("刷新模型").click();
+    await p.getByText(/已保留当前模型/).waitFor();
+    assert.equal(await model.inputValue(), "chat-next");
     await p.getByText("清除配置和密钥").click();
     await service.waitFor({ state: "hidden" });
     assert.deepEqual(await p.evaluate(() => window.savedAI), ["", "", "", ""]);

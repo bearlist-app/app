@@ -19,6 +19,8 @@ import "./assistant.css";
 
 type Bridge = {
   AISettings(): Promise<string[]>;
+  AIModels(url: string, key: string): Promise<string[]>;
+  SetAIModel(url: string, model: string): Promise<void>;
   SetAI(url: string, chat: string, audio: string, key: string): Promise<void>;
   AskAI(url: string, mode: string, text: string): Promise<string>;
   TranscribeAI(url: string, ext: string, data: string): Promise<string>;
@@ -306,6 +308,36 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   const [error, report] = useState("");
   const [saved, setSaved] = useState("");
   const [base, chat, audio] = config;
+  const [models, setModels] = useState<string[]>([]);
+  const [modelStatus, setModelStatus] = useState("");
+  const query = useRef(0);
+  const reuseKey =
+    !!provider && provider.url === base && !audio && !form[3].trim();
+  async function refreshModels(url: string, key: string) {
+    if (!ai) return;
+    const current = ++query.current;
+    setModelStatus("正在获取模型列表…");
+    try {
+      const rows = await ai.AIModels(url, key);
+      if (current !== query.current) return;
+      setModels(rows);
+      setModelStatus(
+        "已获取 " + rows.length + " 个模型，请选择支持对话的模型。",
+      );
+    } catch (e) {
+      if (current === query.current)
+        setModelStatus(String(e) + "，已保留当前模型。");
+    }
+  }
+  useEffect(() => {
+    setModels([]);
+    setModelStatus("");
+    if (settings && providerURL && providerURL === base && !audio)
+      void refreshModels(base, "");
+    return () => {
+      query.current++;
+    };
+  }, [settings, providerURL, base, audio]);
   useEffect(() => {
     ai?.AISettings()
       .then(setConfig)
@@ -326,7 +358,7 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   function configure(clear = false) {
     if (!ai) return;
     const [url, chat, audio, key] = form.map((v) => v.trim());
-    if (!clear && provider && !key) {
+    if (!clear && provider && !key && !reuseKey) {
       report("请填写 " + provider.name + " 的 API Key");
       return;
     }
@@ -336,7 +368,8 @@ export function Assistant({ open }: { open: (id: string) => void }) {
     }
     void run("保存中", async () => {
       if (clear) await ai.SetAI("", "", "", "");
-      else if (provider) await ai.SetAI(provider.url, provider.model, "", key);
+      else if (reuseKey) await ai.SetAIModel(url, chat);
+      else if (provider) await ai.SetAI(provider.url, chat, "", key);
       else await ai.SetAI(url, chat, audio, key);
       setConfig(await ai.AISettings());
       setForm(["", "", "", ""]);
@@ -439,13 +472,13 @@ export function Assistant({ open }: { open: (id: string) => void }) {
           aria-expanded={settings}
           onClick={() => {
             const preset = base
-              ? providers.find(
-                  (p) => p.url === base && p.model === chat && !audio,
-                )
+              ? providers.find((p) => p.url === base && !!chat && !audio)
               : providers[0];
             setProviderURL(preset?.url || "");
             setForm(
-              preset ? [preset.url, preset.model, "", ""] : [...config, ""],
+              preset && !base
+                ? [preset.url, preset.model, "", ""]
+                : [...config, ""],
             );
             setSettings(!settings);
             report("");
@@ -467,7 +500,12 @@ export function Assistant({ open }: { open: (id: string) => void }) {
                 setProviderURL(next?.url || "");
                 setForm(
                   next
-                    ? [next.url, next.model, "", ""]
+                    ? [
+                        next.url,
+                        next.url === base && !audio && chat ? chat : next.model,
+                        "",
+                        "",
+                      ]
                     : [base, chat, audio, ""],
                 );
                 report("");
@@ -482,15 +520,31 @@ export function Assistant({ open }: { open: (id: string) => void }) {
             </select>
           </label>
           {provider && (
-            <small>
-              {provider.model} · {new URL(provider.url).hostname}
-            </small>
+            <label>
+              对话模型
+              <select
+                disabled={!!busy || !ai}
+                value={form[1]}
+                onChange={(e) =>
+                  setForm([provider.url, e.target.value, "", form[3]])
+                }
+              >
+                {[...new Set([form[1], provider.model, ...models])].map(
+                  (id) => (
+                    <option key={id} value={id}>
+                      {id}
+                      {id === provider.model ? "（推荐）" : ""}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
           )}
           <p>
             {provider
               ? "填写该服务商的 API Key 即可使用对话与任务提取。语音转写请选自定义接口。"
               : "支持 Chat Completions 和 Audio Transcriptions。密钥留空表示无需密钥。"}
-            {base && "保存后将替换本机原有配置和密钥。"}
+            {base && !reuseKey && "保存后将替换本机原有配置和密钥。"}
           </p>
           {["服务地址", "对话模型", "转写模型", "API Key"].map((label, i) =>
             provider && i < 3 ? null : (
@@ -506,24 +560,56 @@ export function Assistant({ open }: { open: (id: string) => void }) {
                       "https://example.com/v1",
                       "生成回复、提取任务",
                       "语音转文字",
-                      "仅保存在这台电脑",
+                      reuseKey ? "已保存，留空沿用原密钥" : "仅保存在这台电脑",
                     ][i]
                   }
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (i === 3 || i === 0) {
+                      query.current++;
+                      setModels([]);
+                      setModelStatus("");
+                    }
                     setForm(
                       form.map((v, n) =>
                         n === 3 && i === 0 ? "" : n === i ? e.target.value : v,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 />
               </label>
             ),
           )}
+          {provider && (
+            <div className="ai-line">
+              <button
+                disabled={
+                  !ai ||
+                  !!busy ||
+                  (!reuseKey && !form[3].trim()) ||
+                  modelStatus === "正在获取模型列表…"
+                }
+                onClick={() => refreshModels(provider.url, form[3].trim())}
+              >
+                刷新模型
+              </button>
+              <small role="status">
+                {modelStatus ||
+                  "重新打开设置时自动从 " +
+                    new URL(provider.url).hostname +
+                    " 获取模型列表。"}
+              </small>
+            </div>
+          )}
           <div className="ai-line">
             <button
               className="primary"
-              disabled={!!busy || !ai || (!!provider && !form[3].trim())}
+              disabled={
+                !!busy ||
+                !ai ||
+                (!!provider &&
+                  !form[3].trim() &&
+                  (!reuseKey || chat === form[1]))
+              }
               onClick={() => configure()}
             >
               保存设置
