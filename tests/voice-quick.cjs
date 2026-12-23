@@ -228,6 +228,7 @@ async function test() {
       assert.equal(await popup.getByRole("combobox",{name:"提取模型"}).inputValue(),"Qwen/Qwen3-8B");
       assert.equal(await popup.getByRole("combobox",{name:"转写模型"}).inputValue(),"FunAudioLLM/SenseVoiceSmall");
       await shot("models");
+      await popup.getByLabel("API Key", { exact: true }).fill("test-secret");
       await fits();
       await hit("保存设置");
       await p.locator(".ai-settings").waitFor({ state: "hidden" });
