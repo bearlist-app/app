@@ -1,3 +1,4 @@
+param([ValidatePattern('^[A-HJ-NP-Z2-9]{8}$')][string]$InviteCode)
 $ErrorActionPreference="Stop"
 Set-Location (Join-Path $PSScriptRoot '..')
 . ./tools/mirrors.ps1
@@ -5,6 +6,10 @@ New-Item -ItemType Directory -Force .tools | Out-Null
 $index=(Resolve-Path frontend/dist-client/index.html).Path
 $target="journey-preview"
 $script=Get-Content -Raw tests/native-sync.js
+if ($InviteCode) {
+    $target="invite-preview"
+    $script=(Get-Content -Raw tests/native-invite.js).Replace("__INVITE_CODE__", $InviteCode)
+}
 (Get-Content -Raw $index).Replace('</body>',"<script>$script</script></body>") | Set-Content .tools/${target}-index.html -Encoding utf8NoBOM
 $mapping=@{}
 

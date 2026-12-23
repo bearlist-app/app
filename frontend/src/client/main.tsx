@@ -13,6 +13,7 @@ import {
   Inbox,
   Menu,
   ScanLine,
+  UserPlus,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -23,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { modKey, dateKey, pretty, shift, type Item } from "./model";
-import { init, get, subscribe, sync, save, api, requestAccount, resumeLogin } from "./store";
+import { init, get, subscribe, sync, save, api, resumeLogin } from "./store";
 import { Group, Empty, Quick } from "./Views";
 import { Editor, Pick } from "./Editor";
 import { Dialog, ListForm } from "./Dialogs";
@@ -60,6 +61,10 @@ import { Activity } from "./Advanced";
 import "./themes.css";
 import "./desktop.css";
 
+import { InviteOwner, JoinList } from "./Invitations";
+import { captureInvite, consumeInvite } from "./inviteLink";
+import { useTeam } from "./Team";
+import { canEditTeam } from "./store";
 import { Login } from "./Login";
 import { PhonePairing, readPairLink } from "./Pairing";
 import { mobile } from "../mobile/mobile";
@@ -83,8 +88,8 @@ const allModules = [
   ["activity", "清单动态", History],
   ["appearance", "外观主题", Palette],
 ] as const;
-const modules = allModules.filter(
-  ([key]) => (mobile ? key !== "integrations" : key !== "appearance"),
+const modules = allModules.filter(([key]) =>
+  mobile ? key !== "integrations" : key !== "appearance",
 );
 const runtime = (window as any).runtime;
 
@@ -98,10 +103,17 @@ const nav = [
 ] as const;
 function App() {
   const [scan, setScan] = useState<string | null>(null);
-  const [scanEnabled, enableScan] = useState(false);
+  const team = useTeam();
   useEffect(() => {
     if (!mobile) return;
     const receive = () => {
+      const invite = captureInvite();
+      if (invite) {
+        consumeInvite();
+        setScan(null);
+        show("join:" + invite);
+        return;
+      }
       const id = readPairLink(location.href);
       if (!id) return;
       history.replaceState(null, "", "/app");
@@ -109,9 +121,7 @@ function App() {
     };
     receive();
     window.addEventListener("hashchange", receive);
-    void requestAccount("", "auth/options")
-      .then((opt) => enableScan(!!opt.qr))
-      .catch(() => {});
+
     return () => window.removeEventListener("hashchange", receive);
   }, []);
   const s = useSyncExternalStore(subscribe, get);
@@ -124,7 +134,10 @@ function App() {
   const [voiceSetup, setVoiceSetup] = useState(false);
   const [view, setView] = useState("today"),
     [q, query] = useState(""),
-    [modal, show] = useState(""),
+    [modal, show] = useState(() => {
+      const code = consumeInvite();
+      return code ? "join:" + code : "";
+    }),
     [menu, setMenu] = useState(false);
   const [today, setToday] = useState(dateKey());
   const [sort, order] = useState("new"),
@@ -149,6 +162,13 @@ function App() {
   const known = new Set(lists.map((l) => l.id));
   const folder = (r: Item) => (r.list && known.has(r.list) ? r.list : "inbox");
   const active = lists.find((l) => l.id === view);
+  const owner =
+    active &&
+    team.rooms.find((room) => room.id === active.id && room.owner === s.user);
+  const waiting = team.invites.filter(
+    (i) =>
+      i.status === "pending" || i.status === "rejected" || i.applicants?.length,
+  );
   const search = q.trim().toLowerCase();
   const page = search ? "search" : view;
   const tool = modules.find((m) => m[0] === page);
@@ -231,7 +251,11 @@ function App() {
     />
   );
   const allDone = page === "done" || page === "trash";
-  const quick = !allDone && !search && !special && (!active?.id.startsWith("team:") || s.member.allowed.team);
+  const quick =
+    !allDone &&
+    !search &&
+    !special &&
+    (!active?.id.startsWith("team:") || canEditTeam(active));
   const counts = new Map<string, number>();
   for (const r of tasks)
     if (!r.trash && !r.done && (!r.isNote || known.has(r.list || ""))) {
@@ -323,7 +347,14 @@ function App() {
       className={"app " + (menu ? "menu " : "") + (selected ? "detail" : "")}
     >
       {mobile && scan !== null && (
-        <PhonePairing initial={scan} close={() => setScan(null)} />
+        <PhonePairing
+          onInvite={(code) => {
+            setScan(null);
+            show("join:" + code);
+          }}
+          initial={scan}
+          close={() => setScan(null)}
+        />
       )}
       {menu && <div className="veil" onClick={() => setMenu(false)} />}
       <nav>
@@ -371,6 +402,15 @@ function App() {
           <div className="caption">
             清单
             <button
+              className="invJoin"
+              onClick={() => {
+                setMenu(false);
+                show("join:");
+              }}
+            >
+              加入清单
+            </button>
+            <button
               className="icon"
               title="新建清单"
               onClick={() => show("new")}
@@ -378,6 +418,28 @@ function App() {
               <Plus />
             </button>
           </div>
+          {waiting.map((i) => (
+            <button
+              key={i.id}
+              className="nav invWaiting"
+              onClick={() => {
+                setMenu(false);
+                show(
+                  i.status === "owner" ? "invite:" + i.id : "join:" + i.code,
+                );
+              }}
+            >
+              <UserPlus size={16} />
+              <span>
+                {i.status === "owner"
+                  ? i.applicants?.length + " 条加入申请"
+                  : i.status === "pending"
+                    ? "等待审批"
+                    : "未通过"}{" "}
+                · {i.title}
+              </span>
+            </button>
+          ))}
           {lists.map((l) => (
             <div className="listnav" key={l.id}>
               {navRow([l.id, l.title, Hash, l.color || ""])}
@@ -447,9 +509,22 @@ function App() {
             <Menu />
           </button>
           <h1>{title}</h1>
+          {owner && (
+            <button
+              className="invHead"
+              aria-label="邀请成员"
+              title="邀请成员"
+              onClick={() => show("invite:" + owner.id)}
+            >
+              <UserPlus size={17} />
+              <span>邀请成员</span>
+              {team.invites.find((i) => i.id === owner.id)?.applicants
+                ?.length || null}
+            </button>
+          )}
           {page === "today" && <span>{pretty(today)}</span>}
           <div className="grow" />
-          {mobile && scanEnabled && (
+          {mobile && (
             <button
               className="icon phoneScanner"
               title="扫一扫"
@@ -534,6 +609,7 @@ function App() {
         <div className="scroll" key={page}>
           {extensionModules.some(([key]) => key === page) ? (
             <ExtensionView
+              invite={(id) => show("invite:" + id)}
               voiceSetup={voiceSetup}
               page={page}
               rows={regular}
@@ -650,12 +726,31 @@ function App() {
         />
       )}
       {modal && (
-        <Dialog settings={modal === "settings" && !mobile} close={() => show("")}>
-          {modal === "tools" ? (
+        <Dialog
+          settings={modal === "settings" && !mobile}
+          close={() => show("")}
+        >
+          {modal.startsWith("invite:") ? (
+            <InviteOwner id={modal.slice(7)} />
+          ) : modal.startsWith("join:") ? (
+            <JoinList
+              key={modal}
+              initial={modal.slice(5)}
+              open={(id) => {
+                show("");
+                go(id);
+              }}
+              close={() => show("")}
+            />
+          ) : modal === "tools" ? (
             <>
               <h2>全部功能</h2>
               <div className="toolsGrid">
-                {mobile && scanEnabled && (
+                <button onClick={() => show("join:")}>
+                  <UserPlus />
+                  加入清单
+                </button>
+                {mobile && (
                   <button
                     onClick={() => {
                       show("");
@@ -691,6 +786,7 @@ function App() {
             <Settings widgets={widgets} />
           ) : (
             <ListForm
+              join={() => show("join:")}
               list={lists.find((l) => l.id === modal)}
               close={() => show("")}
               go={go}
@@ -711,8 +807,14 @@ if (bridge)
       ),
     );
 else if (mobile || api) {
+  captureInvite();
+  if (mobile) window.addEventListener("hashchange", captureInvite);
   startUpdates();
-  root.render(<p role="status" className="restoringLogin">正在检查登录状态…</p>);
+  root.render(
+    <p role="status" className="restoringLogin">
+      正在检查登录状态…
+    </p>,
+  );
   void resumeLogin().then((restored) => {
     if (restored) return start();
     root.render(
@@ -724,6 +826,7 @@ else if (mobile || api) {
   });
 } else void start();
 async function start() {
+  window.removeEventListener("hashchange", captureInvite);
   try {
     await init();
     void startWorkspace();

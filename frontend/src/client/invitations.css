@@ -1,0 +1,142 @@
+.invHead,
+.invJoin,
+.invWaiting,
+.invitePanel button:not(.primary, .danger) {
+  color: var(--blue);
+  font-weight: 550;
+}
+.invHead,
+.invitePanel button,
+.invitePanel h3,
+.invInfo,
+.invLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.invHead {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--fill);
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.invJoin {
+  margin-left: auto;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.invWaiting span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.invitePanel {
+  overflow-wrap: anywhere;
+}
+.invitePanel button {
+  justify-content: center;
+  min-height: 40px;
+  font-size: 14px;
+  border-radius: 10px;
+  padding: 8px;
+}
+.invitePanel button:hover:not(.primary) {
+  background: var(--fill);
+}
+.invitePanel button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.invitePanel > button,
+.invitePanel form button {
+  width: 100%;
+  margin-top: 8px;
+}
+.invitePanel .invLine {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  min-height: 52px;
+  gap: 10px;
+  font-size: 14px;
+}
+.invitePanel .invLine span {
+  flex: 1;
+}
+.invitePanel .invLine b {
+  font-size: 21px;
+  letter-spacing: 2px;
+}
+.invitePanel .invLine input[type="checkbox"] {
+  appearance: auto;
+  cursor: pointer;
+  height: 20px;
+  width: 20px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.invitePanel select,
+.invitePanel textarea {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: var(--fill);
+  padding: 7px 9px;
+}
+.invitePanel textarea {
+  height: 96px;
+  width: 100%;
+  resize: vertical;
+}
+.invActions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.invActions button {
+  background: var(--fill);
+  flex-direction: column;
+  min-height: 68px;
+}
+.invInfo {
+  font-size: 13px;
+  color: var(--blue);
+  background: var(--fill);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 16px 0;
+  line-height: 1.6;
+}
+.invitePanel .inviteQR {
+  display: block;
+  width: 204px;
+  max-width: 100%;
+  height: auto;
+  margin: 15px auto 0;
+  border-radius: 12px;
+}
+.inviteQR + p {
+  text-align: center;
+}
+@media (max-width: 850px) {
+  .invHead span {
+    display: none;
+  }
+  .invHead {
+    padding: 6px;
+  }
+  .phone .shade:has(.invitePanel) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .phone .dialog:has(.invitePanel) {
+    width: 100%;
+    max-height: 91dvh;
+    border-radius: 20px 20px 0 0;
+    padding: 22px 20px max(26px, env(safe-area-inset-bottom));
+  }
+}

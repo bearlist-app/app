@@ -44,7 +44,7 @@ jobs:
       - name: Validate release inputs
         run: |
           source tools/mirrors.sh
-          node --test installer/client/release.test.mjs tests/delta.mjs
+          node --test installer/client/release.test.mjs tests/delta.mjs tests/invite.mjs
           version=$(node -p "require('./frontend/package.json').version")
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
           if [[ "$PLATFORM" == darwin-arm64 ]]; then

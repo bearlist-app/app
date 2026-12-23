@@ -11,7 +11,17 @@ import {
   History,
 } from "lucide-react";
 import { make, uid, type Item } from "./model";
-import { api, get, edit, save, subscribe } from "./store";
+import {
+  api,
+  get,
+  edit,
+  save,
+  subscribe,
+  canEditTeam,
+  set as updateStore,
+} from "./store";
+import { mobile, phoneStore } from "../mobile/mobile";
+import type { Invitation, InviteRequest } from "./inviteLink";
 import { isTeam } from "./rules";
 import "./team.css";
 
@@ -21,16 +31,40 @@ type Room = {
   members: string[];
   activity: NonNullable<Item["history"]>;
 };
-type Response = { rooms: Room[]; user: string; items: Item[] };
+type Response = {
+  invites?: Invitation[];
+  editable?: string[];
+  rooms: Room[];
+  user: string;
+  items: Item[];
+};
 type Bridge = {
   TeamAccount(): Promise<string[]>;
   TeamLogin(url: string, user: string, password: string): Promise<string>;
   TeamSync(raw: string): Promise<string>;
 };
-const bridge = api as unknown as Bridge | undefined;
+const address = () => get().url.replace(/bearlist[.]json$/, "team.json");
+const disconnectKey = () => "bear-team-off:" + get().user;
+const bridge: Bridge | undefined = mobile
+  ? {
+      TeamAccount: async () =>
+        localStorage.getItem(disconnectKey())
+          ? ["", ""]
+          : [address(), get().user],
+      TeamLogin: async (url) => {
+        if (!url) return "";
+        const result = await phoneStore.TeamSync(
+          JSON.stringify({ action: "syncInvites", items: [] }),
+        );
+        return result;
+      },
+      TeamSync: (body) => phoneStore.TeamSync(body),
+    }
+  : (api as unknown as Bridge | undefined);
 const empty = {
   url: "",
   user: "",
+  invites: [] as Invitation[],
   rooms: [] as Room[],
   busy: false,
   last: "",
@@ -44,7 +78,7 @@ function listen(fn: () => void) {
     listeners.delete(fn);
   };
 }
-function useTeam() {
+export function useTeam() {
   return useSyncExternalStore(listen, () => state);
 }
 function set(fields: Partial<typeof state>) {
@@ -65,6 +99,10 @@ function schedule() {
 }
 function apply(response: Response, snapshot: Item[], url: string) {
   const { rooms, items, user } = response;
+  const editable =
+    response.editable ??
+    get().teamEdits.filter((id) => rooms.some((r) => r.id === id));
+  updateStore({ teamEdits: editable });
   const remote = new Map(items.map((r) => [r.id, r]));
   const allowed = new Set(rooms.map((r) => r.id));
   const before = new Map(snapshot.map((r) => [r.id, r.rev]));
@@ -85,8 +123,7 @@ function apply(response: Response, snapshot: Item[], url: string) {
     }
     // Local edits made while waiting for the HTTP response go in the next batch.
     if (
-      (before.get(r.id) !== r.rev ||
-        (!get().member.allowed.team && r.updated > (received?.updated ?? 0))) &&
+      (before.get(r.id) !== r.rev || r.updated > (received?.updated ?? 0)) &&
       !received?.deleted
     ) {
       merged.push(r);
@@ -112,10 +149,17 @@ function apply(response: Response, snapshot: Item[], url: string) {
     merged.push(received);
   }
   if (changed || remote.size) save([...merged, ...remote.values()], false);
-  if (pending && get().member.allowed.team) schedule();
+  if (
+    pending &&
+    shared().some((r) => canEditTeam(r) && sent.get(r.id) !== r.rev)
+  )
+    schedule();
   if (user) localStorage.setItem("bear-team-user", user);
   else localStorage.removeItem("bear-team-user");
   set({
+    invites: !user
+      ? []
+      : (response.invites ?? state.invites.filter((i) => allowed.has(i.id))),
     rooms,
     user,
     url,
@@ -128,6 +172,8 @@ async function login(url: string, user = "", password = "") {
   set({ busy: true, error: "" });
   try {
     const data = await bridge.TeamLogin(url, user, password);
+    if (url) localStorage.removeItem(disconnectKey());
+    else localStorage.setItem(disconnectKey(), "1");
     apply(
       url ? JSON.parse(data) : { items: [], rooms: [], user: "" },
       shared(),
@@ -147,15 +193,75 @@ async function run(action = "sync", id = "", member = "", extra: Item[] = []) {
   try {
     const snapshot = shared();
     const writable = get().member.allowed.team;
-    if (writable === undefined || (!writable && action !== "sync"))
-      return false;
-    const items = !writable
-      ? []
-      : [...snapshot.filter((r) => sent.get(r.id) !== r.rev), ...extra];
-    const raw = await bridge.TeamSync(
-      JSON.stringify({ items, action, id, member }),
-    );
-    apply(JSON.parse(raw), snapshot, state.url);
+    const refresh = action === "sync";
+    if (!writable && !refresh && action !== "leave") return false;
+    const items =
+      !refresh && !writable
+        ? []
+        : [
+            ...snapshot.filter(
+              (r) => canEditTeam(r) && sent.get(r.id) !== r.rev,
+            ),
+            ...extra,
+          ];
+    const request = (op: string) =>
+      bridge!.TeamSync(JSON.stringify({ items, action: op, id, member }));
+    let raw;
+    try {
+      raw = await request(refresh ? "syncInvites" : action);
+    } catch (error) {
+      if (!refresh || !String(error).includes("无效的协作操作")) throw error;
+      raw = await request("sync");
+    }
+    const result: Response = JSON.parse(raw);
+    if (refresh) {
+      result.invites ??= [];
+      result.editable ??= [];
+      if (state.last)
+        for (const room of result.rooms) {
+          const prior = state.rooms.find((r) => r.id === room.id);
+          if (!prior) {
+            if (
+              state.invites.some(
+                (i) => i.id === room.id && i.status === "pending",
+              )
+            )
+              window.dispatchEvent(
+                new CustomEvent("bear-error", {
+                  detail:
+                    "加入申请已通过 · " +
+                    (result.items.find((item) => item.id === room.id)?.title ||
+                      "协作清单"),
+                }),
+              );
+            continue;
+          }
+          const added = room.members.filter(
+            (user) => !prior.members.includes(user),
+          );
+          if (added.length)
+            window.dispatchEvent(
+              new CustomEvent("bear-error", {
+                detail:
+                  added.join("、") +
+                  " 已加入「" +
+                  (result.items.find((item) => item.id === room.id)?.title ||
+                    "协作清单") +
+                  "」",
+              }),
+            );
+        }
+      for (const invite of result.invites || []) {
+        const prior = state.invites.find((i) => i.code === invite.code);
+        if (invite.applicants?.some((u) => !prior?.applicants?.includes(u)))
+          window.dispatchEvent(
+            new CustomEvent("bear-error", {
+              detail: "「" + invite.title + "」有新的加入申请",
+            }),
+          );
+      }
+    }
+    apply(result, snapshot, state.url);
     return true;
   } catch (e) {
     set({ error: String(e) });
@@ -164,8 +270,55 @@ async function run(action = "sync", id = "", member = "", extra: Item[] = []) {
     set({ busy: false });
   }
 }
+async function idle() {
+  if (!state.busy) return;
+  await new Promise<void>((resolve) => {
+    const off = listen(() => {
+      if (!state.busy) {
+        off();
+        resolve();
+      }
+    });
+  });
+}
+export async function refreshTeam() {
+  await idle();
+  if (!(await run())) throw Error(state.error || "同步未完成，请重试");
+}
+export async function inviteRequest(request: InviteRequest) {
+  await idle();
+  if (!bridge || !get().user) throw Error("请先登录");
+  if (!state.url && !(await login(address(), get().user)))
+    throw Error(state.error || "协作连接失败");
+  if (state.user !== get().user || state.url !== address())
+    throw Error("请先切换至当前账号的协作服务");
+  await idle();
+  set({ busy: true });
+  try {
+    const raw = await bridge.TeamSync(
+      JSON.stringify({ ...request, items: [] }),
+    );
+    const response: Response = JSON.parse(raw);
+    const invite = response.invites?.[0];
+    if (request.action === "revoke" || invite) {
+      const visible =
+        invite && ["owner", "pending", "rejected"].includes(invite.status);
+      set({
+        invites: [
+          ...state.invites.filter((i) => i.id !== (invite?.id || request.id)),
+          ...(visible ? [invite] : []),
+        ],
+      });
+    }
+    if (!invite && request.action !== "revoke")
+      throw Error("请更新协作服务后重试");
+    return invite;
+  } finally {
+    set({ busy: false });
+  }
+}
 export async function startTeam() {
-  if (started || !bridge) return;
+  if (started || !bridge?.TeamAccount || !get().user) return;
   started = true;
   set({ busy: true });
   try {
@@ -184,12 +337,21 @@ export async function startTeam() {
       access = get().member.allowed.team;
       if (access !== undefined) schedule();
     }
-    if (!access) return;
+    if (!access && !get().teamEdits.length) return;
     if (!state.url || get().items === previous) return;
     previous = get().items;
-    if (shared().some((r) => sent.get(r.id) !== r.rev)) schedule();
+    if (shared().some((r) => canEditTeam(r) && sent.get(r.id) !== r.rev))
+      schedule();
   });
   const refresh = () => void run();
+  if (
+    !state.url &&
+    !mobile &&
+    get().user &&
+    !localStorage.getItem(disconnectKey())
+  ) {
+    await login(address(), get().user);
+  }
   window.addEventListener("online", refresh);
   window.addEventListener("focus", refresh);
   const poll = async () => {
@@ -241,7 +403,7 @@ export function TeamFields({ r }: { r: Item }) {
         {team ? (
           <select
             aria-label="指派给成员"
-            disabled={!!r.trash || !room || !get().member.allowed.team}
+            disabled={!!r.trash || !room || !canEditTeam(r)}
             value={r.assignee || ""}
             onChange={(e) => edit(r.id, { assignee: e.target.value })}
           >
@@ -274,7 +436,7 @@ export function TeamFields({ r }: { r: Item }) {
           <p>{c.text}</p>
         </div>
       ))}
-      {!r.trash && (!team || get().member.allowed.team) && (
+      {!r.trash && (!team || canEditTeam(r)) && (
         <form
           className="team-line"
           onSubmit={(e) => {
@@ -315,46 +477,13 @@ export function TeamFields({ r }: { r: Item }) {
   );
 }
 
-export function TeamHistory({
-  lists,
-  open,
-}: {
-  lists: Item[];
-  open: (id: string) => void;
-}) {
-  const s = useTeam();
-  const sharedLists = lists.filter(isTeam);
-  if (!sharedLists.length) return null;
-  return (
-    <div className="team-page">
-      <section>
-        <h3>已有协作清单 · 只读</h3>
-        {sharedLists.map((list) => (
-          <div key={list.id}>
-            <strong>{list.title}</strong>
-            {get()
-              .items.filter(
-                (r) => r.kind === "task" && r.list === list.id && !r.deleted,
-              )
-              .map((r) => (
-                <button key={r.id} onClick={() => open(r.id)}>
-                  {r.title}
-                </button>
-              ))}
-            <Events
-              events={s.rooms.find((room) => room.id === list.id)?.activity}
-            />
-          </div>
-        ))}
-      </section>
-    </div>
-  );
-}
 export function Team({
+  invite,
   lists,
   open,
 }: {
   lists: Item[];
+  invite: (id: string) => void;
   open: (id: string) => void;
 }) {
   const s = useTeam();
@@ -445,7 +574,7 @@ export function Team({
               使用当前登录账号
             </button>
           )}
-          {!bridge && <p>请在桌面应用中连接协作服务。</p>}
+          {!bridge && <p>请先登录协作服务。</p>}
         </section>
       ) : (
         <>
@@ -487,7 +616,7 @@ export function Team({
             {!membership.allowed.team ? (
               <p>
                 {get().memberError ||
-                  "新建清单需要 VIP，仍可查询已有清单。请在设置里开通会员。"}
+                  "新建清单需要 VIP。可免费加入并编辑受邀清单。"}
               </p>
             ) : (
               <form
@@ -551,6 +680,12 @@ export function Team({
                   <Users />
                   清单成员 · {room.members.length}
                 </h3>
+                {mine && (
+                  <button onClick={() => invite(room.id)}>
+                    <UserPlus size={16} />
+                    邀请成员
+                  </button>
+                )}
                 <select
                   aria-label="选择协作清单"
                   value={room.id}
@@ -567,14 +702,14 @@ export function Team({
                 </select>
               </div>
               <p>
-                所有成员可编辑任务、查看附件与评论。仅所有者可管理成员和解散清单。
+                受邀成员可编辑任务、查看附件与评论。仅所有者可管理成员和解散清单。
               </p>
               <div className="team-line">
                 {room.members.map((u) => (
                   <span className="team-user" key={u}>
                     {u}
                     {u === room.owner ? " · 所有者" : ""}
-                    {mine && u !== room.owner && (
+                    {mine && membership.allowed.team && u !== room.owner && (
                       <button
                         title={"移除 " + u}
                         disabled={s.busy}
@@ -589,7 +724,7 @@ export function Team({
                   </span>
                 ))}
               </div>
-              {mine && (
+              {mine && membership.allowed.team && (
                 <form
                   className="team-line"
                   onSubmit={async (e) => {

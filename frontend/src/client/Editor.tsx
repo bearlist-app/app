@@ -24,7 +24,7 @@ import {
   remove,
 } from "./model";
 import { isTeam } from "./rules";
-import { edit, save, get } from "./store";
+import { edit, save, canEditTeam, get } from "./store";
 
 export function Tick({
   done,
@@ -135,7 +135,7 @@ export function Editor({
   const [alertId, alertFor] = useState("");
   const list = lists.find((l) => l.id === r.list);
   const steps = r.steps || [];
-  const locked = isTeam(r) && !get().member.allowed.team;
+  const locked = isTeam(r) && !canEditTeam(r);
   const readOnly = r.trash || locked;
   const patch = (p: Partial<Item>) => edit(r.id, p);
   const date =
