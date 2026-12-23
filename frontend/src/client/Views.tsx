@@ -16,12 +16,15 @@ import { parseQuick, repeatNames, tags } from "./rules";
 import { labels, pretty, make, type Item } from "./model";
 import { get, edit, save } from "./store";
 import { Tick, FlagPick } from "./Editor";
+import { VoiceQuick } from "./VoiceQuick";
 export function Quick({
+  configureAI,
   note = false,
   today,
   list,
   open,
 }: {
+  configureAI: () => void;
   note?: boolean;
   today: string;
   list: string;
@@ -66,6 +69,19 @@ export function Quick({
       />
       {!note && (
         <>
+          <VoiceQuick
+            title={title}
+            date={date}
+            priority={priority}
+            list={list}
+            configure={configureAI}
+            restore={setTitle}
+            reset={() => {
+              setTitle("");
+              setPriority(0);
+              setDate("");
+            }}
+          />
           <label className="pick" title="安排日期">
             {date && date !== today && pretty(date).split(" ")[0]}
             <CalendarDays />

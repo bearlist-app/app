@@ -1,3 +1,4 @@
+import { clearAssistant } from "./assistant";
 import { merge, type Item } from "../client/model";
 
 export const mobile = location.pathname === "/app" && !(window as any).go;
@@ -255,6 +256,7 @@ export const phoneStore = {
     authorization = auth;
   },
   async Logout() {
+    clearAssistant();
     await device(null);
     authorization = "";
     account = "";

@@ -12,18 +12,38 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { dateKey, day, labels, make, type Item } from "./model";
+import { dateKey, labels, make, type Item } from "./model";
 import { isTeam, parseQuick, repeatNames } from "./rules";
 import { get, save } from "./store";
 import "./assistant.css";
 
-type Bridge = {
-  AISettings(): Promise<string[]>;
-  SetAI(url: string, chat: string, audio: string, key: string): Promise<void>;
-  AskAI(url: string, mode: string, text: string): Promise<string>;
-  TranscribeAI(url: string, ext: string, data: string): Promise<string>;
-};
-const ai = (window as Window & { go?: { main: { App: Bridge } } }).go?.main.App;
+import { mobile } from "../mobile/mobile";
+import {
+  ai as assistant,
+  limit,
+  decodeReply,
+  transcribeFile,
+  createRecorder,
+  recordingFile,
+} from "./assistantApi";
+const ai = assistant;
+const providers = [
+  {
+    name: "DeepSeek",
+    url: "https://api.deepseek.com",
+    model: "deepseek-flash",
+  },
+  {
+    name: "智谱 GLM",
+    url: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4.7-flash",
+  },
+  {
+    name: "月之暗面 Kimi",
+    url: "https://api.moonshot.cn/v1",
+    model: "kimi-k3.1-pro",
+  },
+];
 const modes = [
   [
     "plan",
@@ -44,59 +64,6 @@ const modes = [
     "录制讨论、导入音频或粘贴文字，提取结论与待办事项。",
   ],
 ] as const;
-const limit = 20 * 1024 * 1024;
-
-function decodeReply(raw: string): { answer: string; tasks: Item[] } {
-  const tasks: Item[] = [];
-  try {
-    const data = JSON.parse(
-      raw
-        .trim()
-        .replace(/^\x60{3}(?:json)?/i, "")
-        .replace(/\x60{3}$/, ""),
-    );
-    if (Array.isArray(data?.tasks)) {
-      for (const v of data.tasks.slice(0, 50)) {
-        if (typeof v?.title !== "string" || !v.title.trim()) continue;
-        const date =
-          typeof v.date === "string" &&
-          /^\d{4}-\d\d-\d\d$/.test(v.date) &&
-          dateKey(day(v.date)) === v.date
-            ? v.date
-            : dateKey();
-        const time =
-          date &&
-          typeof v.time === "string" &&
-          /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)
-            ? v.time
-            : "";
-        tasks.push(
-          make("task", v.title.trim(), {
-            list: "inbox",
-            date,
-            time,
-            priority: [1, 2, 3].includes(v.priority) ? v.priority : 0,
-          }),
-        );
-      }
-    }
-    const answer = typeof data?.answer === "string" ? data.answer : "";
-    if (answer || tasks.length) return { answer, tasks };
-  } catch {
-    /* Keep plain-text replies readable when the model omits JSON. */
-  }
-  return { answer: raw, tasks: [] };
-}
-
-function encodeAudio(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(Error("读取音频失败"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function Recording({
   busy,
   send,
@@ -113,7 +80,7 @@ function Recording({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [waiting, setWaiting] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
+  const recorder = useRef<ReturnType<typeof createRecorder> | null>(null);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -162,15 +129,12 @@ function Recording({
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const media = new MediaRecorder(stream, {
-        mimeType: "audio/webm",
-        audioBitsPerSecond: 64000,
-      });
+      const media = createRecorder(stream);
       recorder.current = media;
       const parts: Blob[] = [];
       let bytes = 0,
         failed = false;
-      media.ondataavailable = (e) => {
+      media.ondataavailable = (e: { data: Blob }) => {
         if (!e.data.size) return;
         bytes += e.data.size;
         if (bytes <= limit) parts.push(e.data);
@@ -186,11 +150,7 @@ function Recording({
         if (!alive.current) return;
         setRecording(false);
         if (!failed) {
-          choose(
-            new File(parts, ["录音", Date.now()].join("-") + ".webm", {
-              type: "audio/webm",
-            }),
-          );
+          choose(recordingFile(parts, media));
           if (bytes > limit)
             report("达到录音大小上限，已保留前 20 MiB 以内的片段");
         }
@@ -275,11 +235,19 @@ function Recording({
   );
 }
 
-export function Assistant({ open }: { open: (id: string) => void }) {
+export function Assistant({
+  open,
+  voiceSetup = false,
+}: {
+  open: (id: string) => void;
+  voiceSetup?: boolean;
+}) {
   const [mode, setMode] = useState<(typeof modes)[number][0]>("plan");
   const [settings, setSettings] = useState(false);
   const [config, setConfig] = useState(["", "", ""]);
   const [form, setForm] = useState(["", "", "", ""]);
+  const [providerURL, setProviderURL] = useState("");
+  const provider = providers.find((p) => p.url === providerURL);
   const [message, setMessage] = useState("");
   const [answer, setAnswer] = useState("");
   const [tasks, setTasks] = useState<Item[]>([]);
@@ -287,11 +255,47 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   const [error, report] = useState("");
   const [saved, setSaved] = useState("");
   const [base, chat, audio] = config;
+  const [models, setModels] = useState<string[]>([]);
+  const [modelStatus, setModelStatus] = useState("");
+  const query = useRef(0);
+  const reuseKey =
+    !!provider && provider.url === base && !audio && !form[3].trim();
+  async function refreshModels(url: string, key: string) {
+    if (!ai) return;
+    const current = ++query.current;
+    setModelStatus("正在获取模型列表…");
+    try {
+      const rows = await ai.AIModels(url, key);
+      if (current !== query.current) return;
+      setModels(rows);
+      setModelStatus(
+        "已获取 " + rows.length + " 个模型，请选择支持对话的模型。",
+      );
+    } catch (e) {
+      if (current === query.current)
+        setModelStatus(String(e) + "，已保留当前模型。");
+    }
+  }
+  useEffect(() => {
+    setModels([]);
+    setModelStatus("");
+    if (settings && providerURL && providerURL === base && !audio)
+      void refreshModels(base, "");
+    return () => {
+      query.current++;
+    };
+  }, [settings, providerURL, base, audio]);
   useEffect(() => {
     ai?.AISettings()
-      .then(setConfig)
+      .then((values) => {
+        setConfig(values);
+        if (voiceSetup) {
+          setSettings(true);
+          setForm([...values, ""]);
+        }
+      })
       .catch((e) => report(String(e)));
-  }, []);
+  }, [voiceSetup]);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -307,12 +311,19 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   function configure(clear = false) {
     if (!ai) return;
     const [url, chat, audio, key] = form.map((v) => v.trim());
+    if (!clear && provider && !key && !reuseKey) {
+      report("请填写 " + provider.name + " 的 API Key");
+      return;
+    }
     if (!clear && !url) {
       report("请填写服务地址");
       return;
     }
     void run("保存中", async () => {
-      await ai.SetAI(clear ? "" : url, chat, audio, key);
+      if (clear) await ai.SetAI("", "", "", "");
+      else if (reuseKey) await ai.SetAIModel(url, chat);
+      else if (provider) await ai.SetAI(provider.url, chat, "", key);
+      else await ai.SetAI(url, chat, audio, key);
       setConfig(await ai.AISettings());
       setForm(["", "", "", ""]);
       setSettings(false);
@@ -330,11 +341,7 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   function transcribe(clip: File) {
     if (!ai) return;
     void run("正在转写", async () => {
-      const transcript = await ai.TranscribeAI(
-        base,
-        clip.name.split(".").pop()!.toLowerCase(),
-        await encodeAudio(clip),
-      );
+      const transcript = await transcribeFile(base, clip);
       setMessage((m) => [m, transcript].filter(Boolean).join("\n"));
     });
   }
@@ -413,7 +420,15 @@ export function Assistant({ open }: { open: (id: string) => void }) {
           className="ai-config"
           aria-expanded={settings}
           onClick={() => {
-            setForm([...config, ""]);
+            const preset = base
+              ? providers.find((p) => p.url === base && !!chat && !audio)
+              : providers[0];
+            setProviderURL(preset?.url || "");
+            setForm(
+              preset && !base
+                ? [preset.url, preset.model, "", ""]
+                : [...config, ""],
+            );
             setSettings(!settings);
             report("");
           }}
@@ -424,36 +439,132 @@ export function Assistant({ open }: { open: (id: string) => void }) {
       </div>
       {settings && (
         <div className="ai-settings">
-          <p>
-            兼容 Chat Completions 和 Audio Transcriptions
-            的服务。保存时会覆盖原密钥，留空表示无需密钥。
-          </p>
-          {["服务地址", "对话模型", "转写模型", "API 密钥"].map((label, i) => (
-            <label key={label}>
-              {label}
-              <input
-                type={i === 3 ? "password" : "text"}
-                autoComplete="off"
+          {mobile && (
+            <p>
+              密钥仅在当前会话使用。请选支持浏览器跨域访问的服务，网页版允许预设服务商、硅基流动和
+              OpenAI。
+            </p>
+          )}
+          <label>
+            服务商
+            <select
+              value={providerURL}
+              disabled={!!busy || !ai}
+              onChange={(e) => {
+                const next = providers.find((p) => p.url === e.target.value);
+                setProviderURL(next?.url || "");
+                setForm(
+                  next
+                    ? [
+                        next.url,
+                        next.url === base && !audio && chat ? chat : next.model,
+                        "",
+                        "",
+                      ]
+                    : [base, chat, audio, ""],
+                );
+                report("");
+              }}
+            >
+              {providers.map((p) => (
+                <option key={p.url} value={p.url}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="">自定义兼容接口</option>
+            </select>
+          </label>
+          {provider && (
+            <label>
+              对话模型
+              <select
                 disabled={!!busy || !ai}
-                value={form[i]}
-                placeholder={
-                  [
-                    "https://example.com/v1",
-                    "生成回复、提取任务",
-                    "语音转文字",
-                    "仅保存在这台电脑",
-                  ][i]
-                }
+                value={form[1]}
                 onChange={(e) =>
-                  setForm(form.map((v, n) => (n === i ? e.target.value : v)))
+                  setForm([provider.url, e.target.value, "", form[3]])
                 }
-              />
+              >
+                {[...new Set([form[1], provider.model, ...models])].map(
+                  (id) => (
+                    <option key={id} value={id}>
+                      {id}
+                      {id === provider.model ? "（推荐）" : ""}
+                    </option>
+                  ),
+                )}
+              </select>
             </label>
-          ))}
+          )}
+          <p>
+            {provider
+              ? "填写该服务商的 API Key 即可使用对话与任务提取。语音转写请选自定义接口。"
+              : "支持 Chat Completions 和 Audio Transcriptions。密钥留空表示无需密钥。"}
+            {base && !reuseKey && "保存后将替换本机原有配置和密钥。"}
+          </p>
+          {["服务地址", "对话模型", "转写模型", "API Key"].map((label, i) =>
+            provider && i < 3 ? null : (
+              <label key={label}>
+                {label}
+                <input
+                  type={i === 3 ? "password" : "text"}
+                  autoComplete="off"
+                  disabled={!!busy || !ai}
+                  value={form[i]}
+                  placeholder={
+                    [
+                      "https://example.com/v1",
+                      "生成回复、提取任务",
+                      "语音转文字",
+                      reuseKey ? "已保存，留空沿用原密钥" : "仅在当前设备使用",
+                    ][i]
+                  }
+                  onChange={(e) => {
+                    if (i === 3 || i === 0) {
+                      query.current++;
+                      setModels([]);
+                      setModelStatus("");
+                    }
+                    setForm(
+                      form.map((v, n) =>
+                        n === 3 && i === 0 ? "" : n === i ? e.target.value : v,
+                      ),
+                    );
+                  }}
+                />
+              </label>
+            ),
+          )}
+          {provider && (
+            <div className="ai-line">
+              <button
+                disabled={
+                  !ai ||
+                  !!busy ||
+                  (!reuseKey && !form[3].trim()) ||
+                  modelStatus === "正在获取模型列表…"
+                }
+                onClick={() => refreshModels(provider.url, form[3].trim())}
+              >
+                刷新模型
+              </button>
+              <small role="status">
+                {modelStatus ||
+                  "重新打开设置时自动从 " +
+                    new URL(provider.url).hostname +
+                    " 获取模型列表。"}
+              </small>
+            </div>
+          )}
           <div className="ai-line">
             <button
               className="primary"
-              disabled={!!busy || !ai}
+              disabled={
+                !!busy ||
+                !ai ||
+                (!!provider &&
+                  !form[3].trim() &&
+                  (!reuseKey || chat === form[1]))
+              }
               onClick={() => configure()}
             >
               保存设置

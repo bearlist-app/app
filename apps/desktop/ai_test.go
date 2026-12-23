@@ -13,6 +13,47 @@ import (
 	"testing"
 )
 
+func TestAIModels(t *testing.T) {
+	app := App{dir: t.TempDir()}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer test-only" {
+			t.Error("unexpected discovery request")
+		}
+		io.WriteString(w, `{"data":[{"id":"z"},{"id":"a"},{"id":"z"},{"id":""}]}`)
+	}))
+	defer server.Close()
+	base := server.URL + "/v1"
+	if err := app.SetAI(base, "old", "asr", "test-only"); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"", "test-only"} {
+		models, err := app.AIModels(base+"/", key)
+		if err != nil || strings.Join(models, ",") != "a,z" {
+			t.Fatal(models, err)
+		}
+	}
+	if _, err := app.AIModels(server.URL+"/other", ""); err == nil {
+		t.Fatal("credential reuse across endpoints")
+	}
+	if err := app.SetAIModel(server.URL, "z"); err == nil {
+		t.Fatal("saved endpoint changed")
+	}
+	if err := app.SetAIModel(base, "z"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := app.readAI()
+	if err != nil || c.Chat != "z" || c.Audio != "asr" || c.Key != "test-only" {
+		t.Fatal("model switch lost config")
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, base+"/models", http.StatusTemporaryRedirect)
+	}))
+	defer other.Close()
+	if _, err := app.AIModels(other.URL, "test-only"); err == nil {
+		t.Fatal("followed redirect")
+	}
+}
+
 func TestAIIntegration(t *testing.T) {
 	const key = "test-key-never-expose"
 	app := App{dir: t.TempDir()}

@@ -16,23 +16,28 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private WebView browser;
     private Button retry;
-    private PermissionRequest cameraRequest;
-    private static final int SCAN_CAMERA = 42;
-    private static final String CAMERA = android.Manifest.permission.CAMERA;
-    private boolean trustedScanner(PermissionRequest request) {
+    private PermissionRequest mediaRequest;
+    private static final int CAPTURE_REQUEST = 42;
+    private static String permission(PermissionRequest request) {
+        String[] resources = request.getResources();
+        if (resources.length != 1) return null;
+        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0])) return android.Manifest.permission.RECORD_AUDIO;
+        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[0])) return android.Manifest.permission.CAMERA;
+        return null;
+    }
+    private boolean trustedCapture(PermissionRequest request) {
         String url = browser.getUrl();
         return url != null && own(Uri.parse(url)) && "/app".equals(Uri.parse(url).getPath())
-                && own(request.getOrigin()) && request.getResources().length == 1
-                && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0]);
+                && own(request.getOrigin()) && permission(request) != null;
     }
 
     @Override public void onRequestPermissionsResult(int id, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(id, permissions, results);
-        if (id != SCAN_CAMERA || cameraRequest == null) return;
-        PermissionRequest request = cameraRequest;
-        cameraRequest = null;
-        if (results.length == 1 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && trustedScanner(request)) {
-            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        if (id != CAPTURE_REQUEST || mediaRequest == null) return;
+        PermissionRequest request = mediaRequest;
+        mediaRequest = null;
+        if (permissions.length == 1 && permissions[0].equals(permission(request)) && results.length == 1 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && trustedCapture(request)) {
+            request.grant(request.getResources());
         } else request.deny();
     }
     private static final String HOME = Release.ORIGIN + "/app";
@@ -73,17 +78,17 @@ public final class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString()+" BearListAndroid/"+Release.VERSION);
         browser.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
-                if (!trustedScanner(request) || cameraRequest != null) {
+                if (!trustedCapture(request) || mediaRequest != null) {
                     request.deny();
-                } else if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission(request)) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    request.grant(request.getResources());
                 } else {
-                    cameraRequest = request;
-                    requestPermissions(new String[]{CAMERA}, SCAN_CAMERA);
+                    mediaRequest = request;
+                    requestPermissions(new String[]{permission(request)}, CAPTURE_REQUEST);
                 }
             }
             @Override public void onPermissionRequestCanceled(PermissionRequest request) {
-                if (request == cameraRequest) cameraRequest = null;
+                if (request == mediaRequest) mediaRequest = null;
             }
         });
         browser.setWebViewClient(new WebViewClient() {
