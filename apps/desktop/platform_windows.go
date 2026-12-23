@@ -60,6 +60,7 @@ func platformOptions(o *options.App, main bool) {
 		}
 	} else {
 		o.Windows.WindowClassName = widgetClass
+		o.Windows.DisableFramelessWindowDecorations = true
 		o.OnStartup = nil // decorate after the hidden WebView has finished creating its HWND
 		o.Windows.WebviewIsTransparent = true
 		o.Windows.WindowIsTranslucent = true
@@ -148,6 +149,12 @@ func installDesktopWindow(hwnd uintptr) {
 	visible := user32.NewProc("IsWindowVisible")
 	iconic := user32.NewProc("IsIconic")
 	className := user32.NewProc("GetClassNameW")
+	// WS_EX_TOOLWINDOW can draw a small native close button even with a
+	// frameless WebView. Keep WS_THICKFRAME for interactive edge resizing.
+	const styleIndex = ^uintptr(15)                             // GWL_STYLE
+	const captionButtons = 0x00080000 | 0x00020000 | 0x00010000 // SYSMENU, MINIMIZEBOX, MAXIMIZEBOX
+	frame, _, _ := get.Call(hwnd, styleIndex)
+	set.Call(hwnd, styleIndex, frame&^captionButtons)
 	style, _, _ := get.Call(hwnd, exStyle)
 	set.Call(hwnd, exStyle, (style|toolWindow)&^appWindow)
 	orig, _, _ := get.Call(hwnd, wndProc)

@@ -26,7 +26,8 @@ import { modKey, dateKey, pretty, shift, type Item } from "./model";
 import { init, get, subscribe, sync, save, api, requestAccount, resumeLogin } from "./store";
 import { Group, Empty, Quick } from "./Views";
 import { Editor, Pick } from "./Editor";
-import { Dialog, ListForm, Settings } from "./Dialogs";
+import { Dialog, ListForm } from "./Dialogs";
+import { Settings } from "./Settings";
 import "@fontsource-variable/noto-sans-sc";
 import "@fontsource-variable/noto-serif-sc";
 import "./style.css";
@@ -41,7 +42,6 @@ import {
   Filter,
   Link2,
   Palette,
-  PanelTop,
   History,
 } from "lucide-react";
 import { Planner } from "./Planner";
@@ -65,6 +65,7 @@ import { Login } from "./Login";
 import { PhonePairing, readPairLink } from "./Pairing";
 import { mobile } from "../mobile/mobile";
 import "../mobile/mobile.css";
+import "./settings.css";
 import { checkFontWeights } from "./fontSupport";
 void checkFontWeights()
   .catch(() => {})
@@ -82,11 +83,10 @@ const allModules = [
   ...extensionModules,
   ["integrations", "第三方关联", Link2],
   ["activity", "清单动态", History],
-  ["widget", "桌面小组件", PanelTop],
   ["appearance", "外观主题", Palette],
 ] as const;
 const modules = allModules.filter(
-  ([key]) => !mobile || !["widget", "integrations"].includes(key),
+  ([key]) => (mobile ? key !== "integrations" : key !== "appearance"),
 );
 const runtime = (window as any).runtime;
 
@@ -119,7 +119,7 @@ function App() {
   const s = useSyncExternalStore(subscribe, get);
   const [widget, mini] = useState("");
   const [notice, notify] = useState("");
-  const switches = useWidget(notify, (kind) => {
+  const widgets = useWidget(notify, (kind) => {
     show("");
     mini(kind);
   });
@@ -158,8 +158,7 @@ function App() {
   function launch(k: string) {
     show("");
     setMenu(false);
-    if (k === "widget") show("widgets");
-    else if (k === "appearance") show("appearance");
+    if (k === "appearance") show("appearance");
     else go(k);
   }
   function go(to: string) {
@@ -421,15 +420,6 @@ function App() {
             </button>
           )}
           <div className="grow" />
-          {!mobile && (
-            <button
-              className="icon"
-              title="桌面小组件"
-              onClick={() => launch("widget")}
-            >
-              <PanelTop />
-            </button>
-          )}
           <button
             className="icon"
             title="外观主题"
@@ -656,7 +646,7 @@ function App() {
         />
       )}
       {modal && (
-        <Dialog close={() => show("")}>
+        <Dialog settings={modal === "settings" && !mobile} close={() => show("")}>
           {modal === "tools" ? (
             <>
               <h2>全部功能</h2>
@@ -693,13 +683,8 @@ function App() {
             </>
           ) : modal === "appearance" ? (
             <Appearance />
-          ) : modal === "widgets" ? (
-            <>
-              <h2>桌面小组件</h2>
-              {switches}
-            </>
           ) : modal === "settings" ? (
-            <Settings widgets={switches} />
+            <Settings widgets={widgets} />
           ) : (
             <ListForm
               list={lists.find((l) => l.id === modal)}
