@@ -123,6 +123,7 @@ function App() {
     show("");
     mini(kind);
   });
+  const [voiceSetup, setVoiceSetup] = useState(false);
   const [view, setView] = useState("today"),
     [q, query] = useState(""),
     [modal, show] = useState(""),
@@ -162,6 +163,7 @@ function App() {
     else go(k);
   }
   function go(to: string) {
+    setVoiceSetup(false);
     setView(to);
     query("");
     select("");
@@ -521,6 +523,10 @@ function App() {
         {quick && (
           <Quick
             key={"quick-" + view}
+            configureAI={() => {
+              go("assistant");
+              setVoiceSetup(true);
+            }}
             note={page === "notes"}
             today={today}
             list={active?.id || "inbox"}
@@ -530,6 +536,7 @@ function App() {
         <div className="scroll" key={page}>
           {extensionModules.some(([key]) => key === page) ? (
             <ExtensionView
+              voiceSetup={voiceSetup}
               page={page}
               rows={regular}
               lists={lists}
