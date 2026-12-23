@@ -35,7 +35,7 @@ function Scene() {
   return (
     <div className="loginScene" aria-hidden="true">
       <div>
-        <strong>小熊清单</strong>
+        <strong>小熊日程</strong>
         <span>把今天的计划，一件件完成。</span>
       </div>
       <svg viewBox="0 0 400 350" fill="none">
@@ -431,7 +431,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
         >
           <div className="loginBrand">
             <img src="/bear-192.png" width="34" height="34" alt="" />
-            小熊清单
+            小熊日程
             {opt.qr &&
               (!mobile || window.innerWidth >= 760) &&
               !enroll &&

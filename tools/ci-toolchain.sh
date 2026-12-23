@@ -5,11 +5,16 @@ if [[ -n ${GITHUB_ENV:-} ]]; then echo "BEAR_BUILD_REGION=$BEAR_BUILD_REGION" >>
 
 # Bootstrap the pinned Go toolchain through the checked module proxy.
 version=$(awk '/^go / { print $2; exit }' go.mod)
-if [[ $RUNNER_OS == macOS && $RUNNER_ARCH == ARM64 ]] && ! command -v go >/dev/null; then
+if [[ $RUNNER_OS == macOS ]] && ! command -v go >/dev/null; then
   [[ "$version" == "1.27.5" ]] || { echo "请先更新 macOS Go 校验值"; exit 1; }
+  case "$RUNNER_ARCH" in
+    ARM64) mac_arch=arm64; digest=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 ;;
+    X64) mac_arch=amd64; digest=830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597 ;;
+    *) exit 1 ;;
+  esac
   dir=$(mktemp -d)
-  curl -fsSL --proto '=https' --retry 3 "$GO_DOWNLOAD_ROOT/go$version.darwin-arm64.tar.gz" -o "$dir/go.tgz"
-  echo "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0  $dir/go.tgz" | shasum -a 256 -c -
+  curl -fsSL --proto '=https' --retry 3 "$GO_DOWNLOAD_ROOT/go$version.darwin-$mac_arch.tar.gz" -o "$dir/go.tgz"
+  echo "$digest  $dir/go.tgz" | shasum -a 256 -c -
   tar -xzf "$dir/go.tgz" -C "$dir"
   goroot="$dir/go"
 else

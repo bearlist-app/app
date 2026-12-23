@@ -47,7 +47,7 @@ async function release() {
   if (targets.includes("ios") && targets.includes("ios-source"))
     throw Error("ios 和 ios-source 请选择一个");
   console.log(
-    "小熊清单",
+    "小熊日程",
     cfg.version,
     "构建",
     cfg.buildNumber,
@@ -63,7 +63,7 @@ async function release() {
         r.status !== 200 ||
         (route === "/healthz"
           ? r.headers.get("x-bear-service") !== "cloud" || (await r.text()).trim() !== "ok"
-          : !(await r.text()).includes("小熊清单"))
+          : !/<title>小熊(?:日程|清单)<\/title>/.test(await r.text()))
       )
         throw Error("无法验证服务 " + route);
       console.log("Cloud", route, r.status, "OK");

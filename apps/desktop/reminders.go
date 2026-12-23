@@ -134,6 +134,9 @@ func (a *App) reminders(ctx context.Context) {
 			text := strings.Join(lines, "\n")
 			if token, _ := a.service("wechat"); token != "" {
 				go func() {
+					if a.requireFeature("integrations") != nil {
+						return
+					}
 					if e := push(external, "https://www.pushplus.plus/send", token, text); e != nil {
 						runtime.EventsEmit(ctx, "push-error", e.Error())
 					}
@@ -141,7 +144,7 @@ func (a *App) reminders(ctx context.Context) {
 			}
 			runtime.WindowUnminimise(ctx)
 			runtime.WindowShow(ctx)
-			_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Title: "小熊清单 · 任务提醒", Message: text, Type: runtime.InfoDialog})
+			_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Title: "小熊日程 · 任务提醒", Message: text, Type: runtime.InfoDialog})
 		}
 	}
 }

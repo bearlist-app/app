@@ -89,3 +89,21 @@ func loginOperation(op string) bool {
 	}
 	return false
 }
+
+// Ask the authenticated account service before accessing external providers.
+// Missing permissions and offline responses never authorize a transfer.
+func (a *App) requireFeature(name string) error {
+	if a.auth == nil || a.auth.current.Load() == nil {
+		return errLogin
+	}
+	session := a.auth.current.Load()
+	raw, err := a.AccountRequest("", "member/access", "{}")
+	if err != nil {
+		return err
+	}
+	var access struct{ Allowed map[string]bool }
+	if session == nil || a.auth.current.Load() != session || json.Unmarshal([]byte(raw), &access) != nil || !access.Allowed[name] {
+		return errors.New("此功能需要 VIP，请在设置中刷新会员状态")
+	}
+	return nil
+}

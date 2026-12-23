@@ -14,7 +14,7 @@ static void showOnDesktop(void) {
  dispatch_async(dispatch_get_main_queue(), ^{
    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
    for(NSWindow *w in [NSApp windows]) {
-     if(![[w title] hasPrefix:@"小熊清单 · 桌面小组件"])continue;
+     if(![[w title] hasPrefix:@"小熊日程 · 桌面小组件"])continue;
      [w setLevel:CGWindowLevelForKey(kCGDesktopIconWindowLevelKey)+1];
      [w setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
         NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle];
@@ -33,7 +33,7 @@ import (
 )
 
 func platformOptions(o *options.App, main bool) {
-	o.Mac = &mac.Options{About: &mac.AboutInfo{Title: "小熊清单", Icon: trayIcon}, DisableEscapeExitsFullscreen: true}
+	o.Mac = &mac.Options{About: &mac.AboutInfo{Title: "小熊日程", Icon: trayIcon}, DisableEscapeExitsFullscreen: true}
 	// The red button hides the main window. Cmd+Q still terminates the app.
 	o.Mac.WebviewIsTransparent = !main
 	o.Mac.WindowIsTranslucent = !main

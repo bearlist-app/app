@@ -18,14 +18,23 @@ mkdir -p "$out"
 flags="-s -w"
 tags+=,clientrelease
 flags+=" -X main.releaseCloudURL=$BEAR_RELEASE_ORIGIN -X main.releaseUpdateURL=$BEAR_UPDATE_ORIGIN"
-go test -tags "$tags" ./apps/desktop
+if [[ "$os-$arch" == darwin-arm64 && $(go env GOHOSTARCH) == amd64 ]]; then
+  # Execute native tests, then compile the same suite and the release binary for Apple silicon.
+  GOARCH=amd64 go test -tags "$tags" ./apps/desktop
+  export CC=clang CXX=clang++
+  go test -c -tags "$tags" -o "$out/desktop.test" ./apps/desktop
+  lipo "$out/desktop.test" -verify_arch arm64
+else
+  go test -tags "$tags" ./apps/desktop
+fi
 if [[ $os == linux ]]; then
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$out/bearlist" ./apps/desktop
   cp apps/desktop/resources/icon.png "$out/bearlist.png"
 else
-  app="$out/小熊清单.app/Contents"
+  app="$out/小熊日程.app/Contents"
   mkdir -p "$app/MacOS" "$app/Resources"
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$app/MacOS/BearList" ./apps/desktop
+  if [[ "$arch" == arm64 ]]; then lipo "$app/MacOS/BearList" -verify_arch arm64; fi
   cp apps/desktop/resources/Info.plist "$app/"
   icons="build/BearList.iconset"
   mkdir -p "$icons"
@@ -35,6 +44,6 @@ else
   done
   iconutil -c icns "$icons" -o "$app/Resources/BearList.icns"
   plutil -lint "$app/Info.plist"
-  codesign --force --sign - "$out/小熊清单.app"
-  codesign --verify --strict "$out/小熊清单.app"
+  codesign --force --sign - "$out/小熊日程.app"
+  codesign --verify --strict "$out/小熊日程.app"
 fi

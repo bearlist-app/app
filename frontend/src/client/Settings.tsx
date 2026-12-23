@@ -276,7 +276,7 @@ export function Settings({ widgets }: { widgets: WidgetControls }) {
         <div className="prefBrand">
           <img width={32} height={32} src="/bear-192.png" alt="" />
           <span>
-            小熊清单<small>版本 {pkg.version}</small>
+            小熊日程<small>版本 {pkg.version}</small>
           </span>
         </div>
       </aside>

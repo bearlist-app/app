@@ -84,7 +84,11 @@ function apply(response: Response, snapshot: Item[], url: string) {
       continue;
     }
     // Local edits made while waiting for the HTTP response go in the next batch.
-    if (before.get(r.id) !== r.rev && !received?.deleted) {
+    if (
+      (before.get(r.id) !== r.rev ||
+        (!get().member.allowed.team && r.updated > (received?.updated ?? 0))) &&
+      !received?.deleted
+    ) {
       merged.push(r);
       pending = true;
       continue;
@@ -108,7 +112,7 @@ function apply(response: Response, snapshot: Item[], url: string) {
     merged.push(received);
   }
   if (changed || remote.size) save([...merged, ...remote.values()], false);
-  if (pending) schedule();
+  if (pending && get().member.allowed.team) schedule();
   if (user) localStorage.setItem("bear-team-user", user);
   else localStorage.removeItem("bear-team-user");
   set({
@@ -142,10 +146,12 @@ async function run(action = "sync", id = "", member = "", extra: Item[] = []) {
   set({ busy: true, error: "" });
   try {
     const snapshot = shared();
-    const items = [
-      ...snapshot.filter((r) => sent.get(r.id) !== r.rev),
-      ...extra,
-    ];
+    const writable = get().member.allowed.team;
+    if (writable === undefined || (!writable && action !== "sync"))
+      return false;
+    const items = !writable
+      ? []
+      : [...snapshot.filter((r) => sent.get(r.id) !== r.rev), ...extra];
     const raw = await bridge.TeamSync(
       JSON.stringify({ items, action, id, member }),
     );
@@ -172,7 +178,13 @@ export async function startTeam() {
     set({ busy: false });
   }
   let previous = get().items;
+  let access = get().member.allowed.team;
   subscribe(() => {
+    if (access !== get().member.allowed.team) {
+      access = get().member.allowed.team;
+      if (access !== undefined) schedule();
+    }
+    if (!access) return;
     if (!state.url || get().items === previous) return;
     previous = get().items;
     if (shared().some((r) => sent.get(r.id) !== r.rev)) schedule();
@@ -229,7 +241,7 @@ export function TeamFields({ r }: { r: Item }) {
         {team ? (
           <select
             aria-label="指派给成员"
-            disabled={!!r.trash || !room}
+            disabled={!!r.trash || !room || !get().member.allowed.team}
             value={r.assignee || ""}
             onChange={(e) => edit(r.id, { assignee: e.target.value })}
           >
@@ -262,7 +274,7 @@ export function TeamFields({ r }: { r: Item }) {
           <p>{c.text}</p>
         </div>
       ))}
-      {!r.trash && (
+      {!r.trash && (!team || get().member.allowed.team) && (
         <form
           className="team-line"
           onSubmit={(e) => {
@@ -303,6 +315,41 @@ export function TeamFields({ r }: { r: Item }) {
   );
 }
 
+export function TeamHistory({
+  lists,
+  open,
+}: {
+  lists: Item[];
+  open: (id: string) => void;
+}) {
+  const s = useTeam();
+  const sharedLists = lists.filter(isTeam);
+  if (!sharedLists.length) return null;
+  return (
+    <div className="team-page">
+      <section>
+        <h3>已有协作清单 · 只读</h3>
+        {sharedLists.map((list) => (
+          <div key={list.id}>
+            <strong>{list.title}</strong>
+            {get()
+              .items.filter(
+                (r) => r.kind === "task" && r.list === list.id && !r.deleted,
+              )
+              .map((r) => (
+                <button key={r.id} onClick={() => open(r.id)}>
+                  {r.title}
+                </button>
+              ))}
+            <Events
+              events={s.rooms.find((room) => room.id === list.id)?.activity}
+            />
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
 export function Team({
   lists,
   open,
