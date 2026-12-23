@@ -108,11 +108,10 @@ export function parseQuick(
       return " ";
     },
   );
-  if (time || repeat) date = date || today;
   return {
     title: title.trim().replace(/\s+/g, " ") || input.trim(),
     priority,
-    date,
+    date: date || today,
     time,
     repeat,
     tag: tag.join(" "),
