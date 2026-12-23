@@ -63,7 +63,7 @@ function decodeReply(raw: string): { answer: string; tasks: Item[] } {
           /^\d{4}-\d\d-\d\d$/.test(v.date) &&
           dateKey(day(v.date)) === v.date
             ? v.date
-            : "";
+            : dateKey();
         const time =
           date &&
           typeof v.time === "string" &&

@@ -109,7 +109,7 @@ function commit(a: Action) {
     save([
       make("task", a.title.trim(), {
         list: list?.id || "inbox",
-        date: a.page === "calendar" ? a.date : a.page === "today" ? today : "",
+        date: a.page === "calendar" && a.date ? a.date : today,
       }),
       ...items,
     ]);

@@ -96,7 +96,12 @@ const auth = {
       await p.getByLabel("备注", { exact: true }).fill("已保存的备注");
       await p.locator('[title="关闭详情"]').tap();
     };
+    await tab("收集箱");
     await create("手机上的第一项任务");
+    const firstTask = p.locator(".task").filter({ hasText: "手机上的第一项任务" });
+    await firstTask.getByText("今天", { exact: true }).waitFor();
+    await tab("今天");
+    await firstTask.waitFor();
     await p.locator(".rowPriority select").first().selectOption("3");
     await create("整理本周阅读笔记");
     await p.locator(".task .tick").first().tap();
