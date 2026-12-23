@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
         browser = new WebView(this);
         frame.addView(browser);
         retry = new Button(this);
-        retry.setText("连接失败，点击重新打开小熊清单");
+        retry.setText("连接失败，点击重新打开小熊日程");
         retry.setOnClickListener(v -> browser.loadUrl(HOME));
         retry.setVisibility(View.GONE);
         frame.addView(retry, new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER));

@@ -50,7 +50,7 @@ export function pwa(cfg, out, tmp) {
   zip(dir, path.join(out, "BearList-" + cfg.version + "-mobile-pwa.zip"));
   write(
     path.join(out, "手机安装.html"),
-    '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>安装小熊清单</title><style>body{font:16px/1.8 system-ui;color:#162748;background:#f0f4ff;text-align:center;margin:0;padding:7vh 16px}main{background:white;margin:auto;padding:36px 20px;max-width:410px;border-radius:24px;box-shadow:0 16px 48px #2c439514}h1{font-size:25px;margin:6px}small{color:#617394}a{color:#3659d9;text-decoration:none;overflow-wrap:anywhere}p{font-size:14px;line-height:2;color:#485775}svg{display:block;margin:auto}</style><main><small>小熊清单 · ' +
+    '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>安装小熊日程</title><style>body{font:16px/1.8 system-ui;color:#162748;background:#f0f4ff;text-align:center;margin:0;padding:7vh 16px}main{background:white;margin:auto;padding:36px 20px;max-width:410px;border-radius:24px;box-shadow:0 16px 48px #2c439514}h1{font-size:25px;margin:6px}small{color:#617394}a{color:#3659d9;text-decoration:none;overflow-wrap:anywhere}p{font-size:14px;line-height:2;color:#485775}svg{display:block;margin:auto}</style><main><small>小熊日程 · ' +
       cfg.version +
       "</small><h1>扫码安装到手机</h1>" +
       qr +

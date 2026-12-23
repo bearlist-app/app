@@ -171,13 +171,13 @@ func main() {
 	}
 	defer release()
 	opts := &options.App{
-		Title: "小熊清单", Width: 1280, Height: 840, MinWidth: 820, MinHeight: 560,
+		Title: "小熊日程", Width: 1280, Height: 840, MinWidth: 820, MinHeight: 560,
 		AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{app},
 		OnStartup:     func(c context.Context) { desktopCtx = c; go runTray(c) },
 		OnBeforeClose: closeToTray,
 		OnShutdown:    func(c context.Context) { stopWidget(); stopTray(c) },
 		OnDomReady: func(c context.Context) {
-			decorate(c, "小熊清单")
+			decorate(c, "小熊日程")
 
 			go func() {
 				for {

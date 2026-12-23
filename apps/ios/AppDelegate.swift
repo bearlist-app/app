@@ -26,7 +26,7 @@ final class ChecklistController: UIViewController, WKNavigationDelegate, WKUIDel
         browser.uiDelegate = self
         browser.allowsBackForwardNavigationGestures = true
         browser.scrollView.contentInsetAdjustmentBehavior = .never
-        retry.setTitle("无法连接小熊清单，点击重试", for: .normal)
+        retry.setTitle("无法连接小熊日程，点击重试", for: .normal)
         retry.addTarget(self, action: #selector(openChecklist), for: .touchUpInside)
         for item in [browser, loading, retry] as [UIView] {
             item.translatesAutoresizingMaskIntoConstraints = false

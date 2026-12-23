@@ -23,6 +23,7 @@ import {
   shift,
   remove,
 } from "./model";
+import { isTeam } from "./rules";
 import { edit, save, get } from "./store";
 
 export function Tick({
@@ -134,6 +135,8 @@ export function Editor({
   const [alertId, alertFor] = useState("");
   const list = lists.find((l) => l.id === r.list);
   const steps = r.steps || [];
+  const locked = isTeam(r) && !get().member.allowed.team;
+  const readOnly = r.trash || locked;
   const patch = (p: Partial<Item>) => edit(r.id, p);
   const date =
     r.date === today
@@ -156,7 +159,7 @@ export function Editor({
         <button
           className={"datebtn " + (r.date ? "blue" : "")}
           onClick={() => toggle(!dateOpen)}
-          disabled={r.trash}
+          disabled={readOnly}
         >
           <CalendarDays size={18} />
           {date} {r.time}
@@ -164,7 +167,7 @@ export function Editor({
           {r.end ? "–" + r.end : ""}
         </button>
         <div className="grow" />
-        {!r.trash && (
+        {!readOnly && (
           <FlagPick
             value={r.priority}
             set={(priority) => patch({ priority })}
@@ -285,7 +288,7 @@ export function Editor({
             <Tick
               done={r.done}
               level={r.priority}
-              disabled={r.trash}
+              disabled={readOnly}
               onClick={() => patch({ done: !r.done })}
             />
           )}
@@ -294,7 +297,7 @@ export function Editor({
             aria-label="任务标题"
             className={r.done ? "strike" : ""}
             value={r.title}
-            readOnly={r.trash}
+            readOnly={readOnly}
             placeholder="任务标题"
             onChange={(e) =>
               patch({ title: e.target.value.replaceAll("\n", "") })
@@ -311,7 +314,7 @@ export function Editor({
         <textarea
           className="note"
           aria-label="备注"
-          readOnly={r.trash}
+          readOnly={readOnly}
           value={r.note || ""}
           placeholder={r.isNote ? "开始写笔记" : "添加备注"}
           onChange={(e) => patch({ note: e.target.value })}
@@ -337,18 +340,18 @@ export function Editor({
               <div className="step" key={s.id}>
                 <Tick
                   done={s.done}
-                  disabled={r.trash}
+                  disabled={readOnly}
                   title="完成检查项"
                   onClick={() => update({ done: !s.done })}
                 />
                 <input
                   className={s.done ? "strike" : ""}
                   aria-label="检查项"
-                  readOnly={r.trash}
+                  readOnly={readOnly}
                   value={s.title}
                   onChange={(e) => update({ title: e.target.value })}
                 />
-                {!r.trash && (
+                {!readOnly && (
                   <>
                     <button
                       title="检查事项提醒"
@@ -367,7 +370,7 @@ export function Editor({
                     )}
                   </>
                 )}
-                {!r.trash && (
+                {!readOnly && (
                   <button
                     className="icon"
                     title="删除检查项"
@@ -381,7 +384,7 @@ export function Editor({
               </div>
             );
           })}
-        {!r.trash && !r.isNote && (
+        {!readOnly && !r.isNote && (
           <form
             className="step addsub"
             onSubmit={(e) => {
@@ -418,7 +421,9 @@ export function Editor({
         {!r.trash && <Extras r={r} open={open} />}
       </div>
       <footer>
-        {r.trash ? (
+        {locked ? (
+          <span>共享协作 · 只读</span>
+        ) : r.trash ? (
           <button
             className="blue"
             onClick={() => {
@@ -451,6 +456,7 @@ export function Editor({
         <button
           title={r.trash ? "永久删除" : "移入垃圾桶"}
           className="icon delete"
+          disabled={locked}
           onClick={del}
         >
           <Trash2 />

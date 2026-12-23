@@ -33,10 +33,10 @@ func main() {
 	var info version.Info
 	info.SetProductVersion(pkg.Version)
 	info.SetFileVersion(pkg.Version)
-	check(info.Set(0, version.ProductName, "小熊清单"))
-	check(info.Set(0, version.FileDescription, "小熊清单"))
+	check(info.Set(0, version.ProductName, "小熊日程"))
+	check(info.Set(0, version.FileDescription, "小熊日程"))
 	check(info.Set(0, version.CompanyName, "BearList"))
-	check(info.Set(0, version.OriginalFilename, "小熊清单.exe"))
+	check(info.Set(0, version.OriginalFilename, "小熊日程.exe"))
 	rs.SetVersionInfo(info)
 	check(rs.SetIcon(winres.ID(3), icon))
 	rs.SetManifest(winres.AppManifest{DPIAwareness: winres.DPIPerMonitorV2})

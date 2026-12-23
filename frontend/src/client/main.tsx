@@ -40,7 +40,6 @@ import {
   NotebookPen,
   Copy,
   Filter,
-  Link2,
   Palette,
   History,
 } from "lucide-react";
@@ -55,7 +54,7 @@ import {
 
 import { Widget, bridge, useWidget } from "./Widget";
 import { Personal } from "./Personal";
-import { Integrations, startCalendar } from "./Integrations";
+import { startCalendar } from "./Integrations";
 import { Appearance } from "./Appearance";
 import { Activity } from "./Advanced";
 import "./themes.css";
@@ -81,7 +80,6 @@ const allModules = [
   ["template", "模板", Copy],
   ["filter", "过滤器", Filter],
   ...extensionModules,
-  ["integrations", "第三方关联", Link2],
   ["activity", "清单动态", History],
   ["appearance", "外观主题", Palette],
 ] as const;
@@ -233,7 +231,7 @@ function App() {
     />
   );
   const allDone = page === "done" || page === "trash";
-  const quick = !allDone && !search && !special;
+  const quick = !allDone && !search && !special && (!active?.id.startsWith("team:") || s.member.allowed.team);
   const counts = new Map<string, number>();
   for (const r of tasks)
     if (!r.trash && !r.done && (!r.isNote || known.has(r.list || ""))) {
@@ -331,7 +329,7 @@ function App() {
       <nav>
         <div className="brand">
           <img src="/bear-192.png" alt="" />
-          小熊清单
+          小熊日程
         </div>
         <div className="search">
           <Search size={16} />
@@ -553,8 +551,6 @@ function App() {
               today={today}
               selected={id}
             />
-          ) : page === "integrations" ? (
-            <Integrations />
           ) : page === "activity" ? (
             <Activity lists={lists} open={open} />
           ) : special ? (

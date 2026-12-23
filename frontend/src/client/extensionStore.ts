@@ -1,5 +1,12 @@
 import { mobile } from "../mobile/mobile";
 import { get as current, set, requestAccount } from "./store";
+const featureDefaults: Record<string, boolean> = {
+  stats: true,
+  timeline: true,
+  team: true,
+  assistant: true,
+  integrations: true,
+};
 export function extensionState() {
   return {
     member: {
@@ -7,10 +14,7 @@ export function extensionState() {
       allowed: {} as Record<string, boolean>,
       revision: 0,
       names: {} as Record<string, string>,
-      vipOnly: { stats: true, timeline: true, team: true } as Record<
-        string,
-        boolean
-      >,
+      vipOnly: { ...featureDefaults },
       until: 0,
       channels: [] as string[],
       prices: {} as Record<string, number>,
@@ -49,17 +53,22 @@ async function refresh(light: boolean) {
     if (id !== sequence) return;
     if (typeof member.vip !== "boolean") throw Error("服务端暂不支持会员");
     const allowed = Object.fromEntries(
-      ["timeline", "stats", "team"].map((key) => [
+      Object.keys(featureDefaults).map((key) => [
         key,
         member.allowed?.[key] === true,
       ]),
     );
     set({
-      member: { ...current().member, ...member, allowed },
+      member: {
+        ...current().member,
+        ...member,
+        vipOnly: { ...featureDefaults, ...member.vipOnly },
+        allowed,
+      },
       memberError: member.allowed ? "" : "请升级服务端以验证高级功能",
     });
     clearTimeout(expiryTimer);
-    if (member.vip && member.until)
+    if (member.vip && member.until && member.now)
       expiryTimer = window.setTimeout(
         () => {
           set({ member: { ...current().member, vip: false, allowed: {} } });

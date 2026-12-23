@@ -36,7 +36,7 @@ $log = "$dst.log"
 $check = Start-Process -FilePath msiexec.exe -ArgumentList @('/a', ('"' + $pkg + '"'), '/qn', ('TARGETDIR="' + $dst + '"'), '/L*v', ('"' + $log + '"')) -WindowStyle Hidden -Wait -PassThru
 if ($check.ExitCode) { throw "Administrative extraction failed. Check $log" }
 $files = @(Get-ChildItem -LiteralPath $dst -Recurse -Filter '*.exe')
-if ($files.Count -ne 1 -or $files[0].Name -ne '小熊清单.exe') {
+if ($files.Count -ne 1 -or $files[0].Name -ne '小熊日程.exe') {
     throw 'Unexpected desktop payload'
 }
 $exe = $files[0].FullName
@@ -52,7 +52,7 @@ foreach ($doc in 'LICENSE.txt', 'PRIVACY.md', 'THIRD-PARTY-NOTICES.txt') {
     }
 }
 $info = $files[0].VersionInfo
-if ($info.ProductName -cne '小熊清单' -or $info.ProductVersion -ne $version -or $info.FileVersion -ne $version) {
+if ($info.ProductName -cne '小熊日程' -or $info.ProductVersion -ne $version -or $info.FileVersion -ne $version) {
     throw "Unexpected EXE version or product: $($info.ProductName) $($info.ProductVersion)"
 }
 if ($Signed) {

@@ -1,5 +1,5 @@
 {
- "name":"小熊清单","short_name":"小熊清单","lang":"zh-CN","id":"/app","start_url":"/app","scope":"/app","display":"standalone",
+ "name":"小熊日程","short_name":"小熊日程","lang":"zh-CN","id":"/app","start_url":"/app","scope":"/app","display":"standalone",
  "theme_color":"#4262db","background_color":"#ffffff",
  "icons":[{"src":"/bear-192.png","sizes":"192x192","type":"image/png"},{"src":"/bear-512.png","sizes":"512x512","type":"image/png"}]
 }

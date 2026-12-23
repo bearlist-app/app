@@ -40,7 +40,7 @@ async function check() {
 }
 async function install() {
   if (!api || status.busy || !status.ready) return;
-  if (!confirm("现在退出小熊清单并打开系统安装程序？请先保存未提交的编辑。"))
+  if (!confirm("现在退出小熊日程并打开系统安装程序？请先保存未提交的编辑。"))
     return;
   set({ busy: true, message: "正在验证更新…" });
   try {
@@ -74,7 +74,7 @@ export function Updates({ notice = false }: { notice?: boolean }) {
         <img src="/bear-192.png" alt="" width={46} height={46} />
       )}
       <div>
-        <b>{notice ? "小熊清单有新版本" : "小熊清单 · " + pkg.version}</b>
+        <b>{notice ? "小熊日程有新版本" : "小熊日程 · " + pkg.version}</b>
         <small role="status">
           {message ||
             (!api?.CheckUpdate

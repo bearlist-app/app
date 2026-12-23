@@ -11,8 +11,8 @@ $mapping=@{}
 # Keep scripted test sessions off the interactive desktop and tray.
 $entry=(Resolve-Path apps/desktop/main.go).Path
 $source=Get-Content -Raw $entry
-if(!$source.Contains('Title: "小熊清单"') -or !$source.Contains('; go runTray(c)')){throw 'QA window setup needs review'}
-$source.Replace('Title: "小熊清单"', 'StartHidden:true, Title:"小熊清单自动测试"').Replace('; go runTray(c)','') | Set-Content .tools/journey-main.go -Encoding utf8NoBOM
+if(!$source.Contains('Title: "小熊日程"') -or !$source.Contains('; go runTray(c)')){throw 'QA window setup needs review'}
+$source.Replace('Title: "小熊日程"', 'StartHidden:true, Title:"小熊日程自动测试"').Replace('; go runTray(c)','') | Set-Content .tools/journey-main.go -Encoding utf8NoBOM
 $mapping[$entry]=(Resolve-Path .tools/journey-main.go).Path
 $mapping[$index]=(Resolve-Path .tools/${target}-index.html).Path
 # Use independent profiles for the two QA windows, outside the real WebView cache.
