@@ -6,8 +6,8 @@
  <key>CFBundleIdentifier</key><string>org.bearlist.desktop</string>
  <key>CFBundleExecutable</key><string>BearList</string>
  <key>CFBundleIconFile</key><string>BearList.icns</string>
- <key>CFBundleShortVersionString</key><string>2.2.8</string>
- <key>CFBundleVersion</key><string>20208</string>
+ <key>CFBundleShortVersionString</key><string>2.2.9</string>
+ <key>CFBundleVersion</key><string>20209</string>
  <key>CFBundlePackageType</key><string>APPL</string>
  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
  <key>LSMinimumSystemVersion</key><string>13.0</string>
