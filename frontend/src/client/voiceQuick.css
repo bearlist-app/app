@@ -1,0 +1,456 @@
+/* WebKit gives transparent native date and flag pickers an intrinsic minimum width. */
+.quick .pick,
+.vq-panel .pick {
+  overflow: hidden;
+}
+.quick .pick input,
+.quick .pick select,
+.vq-panel .pick input,
+.vq-panel .pick select {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.quick .vq-mic,
+.quick .vq-ai {
+  position: relative;
+  color: var(--blue);
+  flex: none;
+}
+.quick .vq-mic svg + svg {
+  position: absolute;
+  right: 0;
+  top: 2px;
+  fill: currentColor;
+  width: 11px;
+  height: 11px;
+}
+.quick .vq-ai,
+.quick .vq-mic[aria-expanded="true"] {
+  background: var(--tint);
+  border-radius: 8px;
+}
+.quick .vq-ai {
+  padding: 5px 9px;
+  font-size: 13px;
+  gap: 4px;
+}
+.vq-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+.vq-panel {
+  position: absolute;
+  top: var(--vq-top, 140px);
+  right: var(--vq-right, 24px);
+  width: min(565px, calc(100% - 24px));
+  max-height: calc(100% - var(--vq-top, 140px) - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 12px 38px #233b6b24,
+    0 2px 6px #233b6b0a;
+  border-radius: 16px;
+  outline: none;
+  --space: 21px;
+}
+.vq-panel .grow {
+  min-width: 0;
+}
+.vq-heading,
+.vq-actions,
+.vq-live,
+.vq-privacy,
+.vq-source,
+.vq-summary,
+.vq-row,
+.vq-fields,
+.vq-toast,
+.vq-wave {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vq-heading,
+.vq-actions {
+  position: sticky;
+  background: var(--surface);
+  z-index: 2;
+  padding: 14px var(--space);
+}
+.vq-heading {
+  top: 0;
+  font-size: 17px;
+  padding-top: 18px;
+}
+.vq-heading > span {
+  width: 32px;
+  height: 32px;
+  background: var(--tint);
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.vq-heading svg {
+  width: 19px;
+}
+.vq-heading .icon {
+  margin-left: auto;
+}
+.vq-panel textarea {
+  display: block;
+  width: calc(100% - 2 * var(--space));
+  resize: vertical;
+  min-height: 112px;
+  max-height: 36dvh;
+  background: var(--fill);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.8;
+  margin: 0 auto;
+  overflow: auto;
+}
+.vq-panel textarea:focus {
+  border-color: var(--blue);
+}
+.vq-privacy,
+.vq-info {
+  color: var(--sub);
+  margin: 12px var(--space);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.vq-privacy svg,
+.vq-actions svg,
+.vq-source svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.vq-info {
+  font-size: 14px;
+  text-align: center;
+  padding: 8px 0;
+}
+.vq-info svg {
+  animation: vq-spin 1s linear infinite;
+  vertical-align: middle;
+  margin-right: 8px;
+  color: var(--blue);
+}
+@keyframes vq-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.vq-actions {
+  border-top: 1px solid var(--line);
+  bottom: 0;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.vq-actions button {
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.vq-actions button:not(.primary) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.vq-actions button.vq-text {
+  color: var(--sub);
+  background: transparent;
+  padding: 0 4px;
+}
+.vq-actions button:not(.primary):hover {
+  color: var(--blue);
+}
+.vq-actions .grow {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sub);
+}
+.vq-actions .grow svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.vq-live,
+.vq-wave,
+.vq-wave + .vq-privacy,
+.vq-panel:has(.vq-live) .vq-privacy {
+  justify-content: center;
+}
+.vq-live {
+  margin-top: 9px;
+  color: var(--sub);
+}
+.vq-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ee575e;
+  box-shadow: 0 0 0 4px #ee575e20;
+}
+.vq-live b {
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.vq-wave {
+  height: 86px;
+  gap: 4px;
+  margin: 0 var(--space);
+}
+.vq-wave i {
+  background: var(--blue);
+  width: 4px;
+  border-radius: 8px;
+  animation: vq-pulse 1s ease-in-out infinite alternate;
+}
+.vq-paused i {
+  background: var(--sub);
+  animation: none;
+  transform: scaleY(0.35);
+}
+@keyframes vq-pulse {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.vq-source,
+.vq-row,
+.vq-summary {
+  margin: 0 var(--space);
+}
+.vq-source {
+  background: var(--fill);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 9px 12px;
+  color: var(--sub);
+}
+.vq-source span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.vq-source button {
+  height: 30px;
+  width: 30px;
+}
+.vq-summary {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.vq-summary button {
+  padding: 5px 0;
+  color: var(--blue);
+}
+.vq-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+.vq-row > input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--blue);
+  margin: 0;
+  cursor: pointer;
+}
+.vq-row > input:not(:checked) ~ * {
+  opacity: 0.55;
+}
+.vq-title {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--ink);
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+}
+.vq-title:focus,
+.vq-title:hover {
+  border-bottom-color: var(--blue);
+}
+.vq-fields {
+  margin-top: 4px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vq-fields .pick,
+.vq-fields .timeTrigger {
+  flex: none;
+  background: var(--tint);
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  min-height: 25px;
+  height: auto;
+  min-width: 0;
+  width: auto;
+  color: var(--blue);
+  padding: 3px 7px;
+  gap: 5px;
+  border-radius: 6px;
+}
+.vq-fields .pick input {
+  width: 100%;
+  height: 100%;
+}
+.vq-fields .pick.vq-auto {
+  color: var(--sub);
+  background: var(--fill);
+}
+.vq-fields svg {
+  width: 14px;
+  height: 14px;
+}
+.vq-toast {
+  position: fixed;
+  bottom: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #25304a;
+  white-space: nowrap;
+  border-radius: 10px;
+  color: white;
+  padding: 11px 16px;
+  z-index: 1100;
+  box-shadow: 0 6px 20px #22365526;
+}
+.vq-toast svg {
+  width: 18px;
+  color: #88e7c2;
+}
+.vq-toast button {
+  color: #c7d6ff;
+  margin-left: 8px;
+}
+@media (max-width: 760px) {
+  .quick .vq-ai span {
+    display: none;
+  }
+  .quick .vq-ai {
+    padding: 0 7px;
+  }
+  .phone .quick .vq-mic svg + svg {
+    top: 6px;
+    right: 3px;
+  }
+  .vq-layer {
+    background: #1c29441c;
+  }
+  .vq-panel {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    width: 100%;
+    max-height: 94%;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    --space: 17px;
+  }
+  .vq-heading {
+    padding-top: 21px;
+  }
+  .vq-heading:before {
+    content: "";
+    width: 34px;
+    height: 4px;
+    background: var(--line);
+    position: absolute;
+    top: 8px;
+    left: calc(50% - 17px);
+    border-radius: 4px;
+  }
+  .vq-actions {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    gap: 7px;
+  }
+  .vq-actions button {
+    min-height: 42px;
+    padding: 0 12px;
+  }
+  .vq-panel textarea,
+  .vq-title {
+    font-size: 16px;
+  }
+  .vq-row {
+    gap: 9px;
+  }
+  .vq-row > .pick,
+  .vq-fields .pick,
+  .vq-fields .timeTrigger {
+    min-height: 34px;
+  }
+  .vq-wave {
+    gap: 3px;
+  }
+  .bear-ai .ai-line {
+    gap: 7px;
+  }
+  .bear-ai .ai-compose,
+  .bear-ai .ai-answer,
+  .bear-ai .ai-settings {
+    padding: 12px;
+    min-width: 0;
+  }
+  .bear-ai .ai-settings label {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .bear-ai .ai-settings input,
+  .bear-ai .ai-settings select,
+  .bear-ai textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .bear-ai .ai-tabs button {
+    padding: 7px 6px;
+  }
+}
+@media (max-width: 380px) {
+  .vq-actions button {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .vq-actions button svg {
+    display: none;
+  }
+  .vq-panel {
+    --space: 12px;
+  }
+  .phone .quick:has(.vq-ai) .pick:first-of-type {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vq-wave i,
+  .vq-info svg {
+    animation: none;
+  }
+}

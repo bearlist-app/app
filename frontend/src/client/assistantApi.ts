@@ -1,0 +1,99 @@
+import { WavRecorder } from "./wavRecorder";
+import { dateKey, day, make, type Item } from "./model";
+import { mobile } from "../mobile/mobile";
+import { mobileAI } from "../mobile/assistant";
+type Bridge = {
+  AISettings(): Promise<string[]>;
+  AIModels(url: string, key: string): Promise<string[]>;
+  SetAIModel(url: string, model: string): Promise<void>;
+  SetAI(url: string, chat: string, audio: string, key: string): Promise<void>;
+  AskAI(url: string, mode: string, text: string): Promise<string>;
+  TranscribeAI(url: string, ext: string, data: string): Promise<string>;
+};
+const desktop = (window as Window & { go?: { main: { App: Bridge } } }).go?.main
+  .App;
+export const ai = mobile ? mobileAI : desktop;
+export async function transcribeFile(base: string, clip: File) {
+  if (!clip.size || clip.size > limit)
+    throw Error("录音为空或超过 20 MiB，请重新录制");
+  if (mobile) return mobileAI.transcribe(base, clip);
+  if (!desktop) throw Error("无法使用语音服务");
+  return desktop.TranscribeAI(
+    base,
+    clip.name.split(".").pop()!.toLowerCase(),
+    await encodeAudio(clip),
+  );
+}
+export function createRecorder(stream: MediaStream) {
+  const mimeType =
+    window.MediaRecorder &&
+    ["audio/webm", "audio/mp4", "audio/ogg"].find((t) =>
+      MediaRecorder.isTypeSupported?.(t),
+    );
+  if (!mimeType) return new WavRecorder(stream, limit);
+  return new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64000 });
+}
+export function recordingFile(
+  parts: Blob[],
+  media: ReturnType<typeof createRecorder>,
+) {
+  const mime = media.mimeType.split(";")[0];
+  return new File(parts, "recording." + mime.slice(6), { type: mime });
+}
+export const limit = 20 * 1024 * 1024;
+
+export function decodeReply(
+  raw: string,
+  defaults = { list: "inbox", date: "", priority: 0 },
+) {
+  const tasks: Item[] = [];
+  const undated = new Set<string>();
+  try {
+    const data = JSON.parse(
+      raw
+        .trim()
+        .replace(/^\x60{3}(?:json)?/i, "")
+        .replace(/\x60{3}$/, ""),
+    );
+    if (Array.isArray(data?.tasks)) {
+      for (const v of data.tasks.slice(0, 50)) {
+        if (typeof v?.title !== "string" || !v.title.trim()) continue;
+        const date =
+          typeof v.date === "string" &&
+          /^\d{4}-\d\d-\d\d$/.test(v.date) &&
+          dateKey(day(v.date)) === v.date
+            ? v.date
+            : "";
+        const time =
+          typeof v.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)
+            ? v.time
+            : "";
+        tasks.push(
+          make("task", v.title.trim(), {
+            list: defaults.list,
+            date: date || defaults.date || dateKey(),
+            time,
+            priority: [1, 2, 3].includes(v.priority)
+              ? v.priority
+              : defaults.priority,
+          }),
+        );
+        if (!date && !defaults.date) undated.add(tasks[tasks.length - 1].id);
+      }
+    }
+    const answer = typeof data?.answer === "string" ? data.answer : "";
+    if (answer || tasks.length) return { answer, tasks, undated };
+  } catch {
+    /* Keep plain-text replies readable when the model omits JSON. */
+  }
+  return { answer: raw, tasks: [], undated };
+}
+
+function encodeAudio(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(Error("读取音频失败"));
+    reader.readAsDataURL(blob);
+  });
+}

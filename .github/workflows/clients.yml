@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON((inputs.desktop_only || github.ref == 'refs/heads/codex/release/desktop') && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android","mobile"]') }}
+        platform: ${{ fromJSON(github.ref == 'refs/heads/codex/release/desktop' && '["windows-amd64","linux-amd64","darwin-arm64","android"]' || inputs.desktop_only && '["windows-amd64","linux-amd64","darwin-arm64"]' || '["windows-amd64","linux-amd64","darwin-arm64","android","mobile"]') }}
     runs-on: ${{ matrix.platform == 'windows-amd64' && 'windows-2022' || (matrix.platform == 'darwin-arm64' || matrix.platform == 'mobile') && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 80
     defaults:
