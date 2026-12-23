@@ -19,14 +19,27 @@ import "./assistant.css";
 
 import { mobile } from "../mobile/mobile";
 import {
-  ai as assistant,
+  sceneAI,
   limit,
   decodeReply,
   transcribeFile,
   createRecorder,
   recordingFile,
 } from "./assistantApi";
-const ai = assistant;
+const speech = {
+  name: "硅基流动",
+  url: "https://api.siliconflow.cn/v1",
+  model: "Qwen/Qwen3-8B",
+};
+const speechModel = "FunAudioLLM/SenseVoiceSmall";
+const isASR = (s: string) =>
+  /sensevoice|telespeech|whisper|transcri|(?:^|[-/])asr/i.test(s);
+const isText = (s: string) =>
+  !isASR(s) &&
+  !/embed|rerank|tts|speech|audio|whisper|image|video|vision|diffusion|flux|ocr|stable-|bge-|cosyvoice/i.test(
+    s,
+  );
+
 const providers = [
   {
     name: "DeepSeek",
@@ -43,6 +56,7 @@ const providers = [
     url: "https://api.moonshot.cn/v1",
     model: "kimi-k3.1-pro",
   },
+  speech,
 ];
 const modes = [
   [
@@ -243,6 +257,13 @@ export function Assistant({
   voiceSetup?: boolean;
 }) {
   const [mode, setMode] = useState<(typeof modes)[number][0]>("plan");
+  const ai = sceneAI(mode);
+  const voice = mode !== "plan";
+  const recommended = voice ? speech : providers[0];
+  const recommendedModel = (p: typeof speech) =>
+    p === speech && mode === "summary" ? "Qwen/Qwen3-32B" : p.model;
+  const setupDone = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState(false);
   const [config, setConfig] = useState(["", "", ""]);
   const [form, setForm] = useState(["", "", "", ""]);
@@ -258,8 +279,53 @@ export function Assistant({
   const [models, setModels] = useState<string[]>([]);
   const [modelStatus, setModelStatus] = useState("");
   const query = useRef(0);
-  const reuseKey =
-    !!provider && provider.url === base && !audio && !form[3].trim();
+  const reuseKey = !!provider && provider.url === base && !form[3].trim();
+  const textLabel =
+    mode === "plan" ? "对话模型" : mode === "tasks" ? "提取模型" : "总结模型";
+  function selectProvider(url: string, values = config) {
+    const p = providers.find((p) => p.url === url);
+    const same = p && p.url === values[0];
+    setProviderURL(url);
+    setForm(
+      p
+        ? [
+            p.url,
+            same && values[1] && (!voice || values[2])
+              ? values[1]
+              : recommendedModel(p),
+            voice && p === speech
+              ? (same && values[2] && isASR(values[2]) && values[2]) ||
+                speechModel
+              : "",
+            "",
+          ]
+        : [...values.slice(0, 3), ""],
+    );
+    setModelStatus("");
+    setModels([]);
+    query.current++;
+    report("");
+  }
+  function openSettings(values = config) {
+    const p = providers.find((p) => p.url === values[0]);
+    const usable = voice ? !!values[2] && (!p || p === speech) : !!values[1];
+    selectProvider(usable ? (p?.url ?? "") : recommended.url, values);
+    setSettings(true);
+  }
+  function dismiss() {
+    if (busy) return;
+    query.current++;
+    setForm(["", "", "", ""]);
+    setSettings(false);
+    report("");
+  }
+  useEffect(() => {
+    if (!settings) return;
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, [settings]);
+
   async function refreshModels(url: string, key: string) {
     if (!ai) return;
     const current = ++query.current;
@@ -268,9 +334,7 @@ export function Assistant({
       const rows = await ai.AIModels(url, key);
       if (current !== query.current) return;
       setModels(rows);
-      setModelStatus(
-        "已获取 " + rows.length + " 个模型，请选择支持对话的模型。",
-      );
+      setModelStatus("已获取 " + rows.length + " 个模型，已按用途筛选。");
     } catch (e) {
       if (current === query.current)
         setModelStatus(String(e) + "，已保留当前模型。");
@@ -279,23 +343,35 @@ export function Assistant({
   useEffect(() => {
     setModels([]);
     setModelStatus("");
-    if (settings && providerURL && providerURL === base && !audio)
+    if (settings && providerURL && providerURL === base)
       void refreshModels(base, "");
     return () => {
       query.current++;
     };
   }, [settings, providerURL, base, audio]);
   useEffect(() => {
+    let active = true;
+    if (voiceSetup && !setupDone.current && mode === "plan") {
+      setMode("tasks");
+      return;
+    }
+    setConfig(["", "", ""]);
     ai?.AISettings()
       .then((values) => {
+        if (!active) return;
         setConfig(values);
-        if (voiceSetup) {
-          setSettings(true);
-          setForm([...values, ""]);
+        if (voiceSetup && !setupDone.current) {
+          setupDone.current = true;
+          openSettings(values);
         }
       })
-      .catch((e) => report(String(e)));
-  }, [voiceSetup]);
+      .catch((e) => {
+        if (active) report(String(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, voiceSetup]);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -315,15 +391,22 @@ export function Assistant({
       report("请填写 " + provider.name + " 的 API Key");
       return;
     }
+    if (
+      !clear &&
+      (!chat || !isText(chat) || (voice && !audio) || (audio && chat === audio))
+    ) {
+      report(
+        voice ? "请选择不同的转写模型和" + textLabel : "请填写可用的对话模型",
+      );
+      return;
+    }
     if (!clear && !url) {
       report("请填写服务地址");
       return;
     }
     void run("保存中", async () => {
       if (clear) await ai.SetAI("", "", "", "");
-      else if (reuseKey) await ai.SetAIModel(url, chat);
-      else if (provider) await ai.SetAI(provider.url, chat, "", key);
-      else await ai.SetAI(url, chat, audio, key);
+      else await ai.SetAI(url, chat, audio, key, reuseKey);
       setConfig(await ai.AISettings());
       setForm(["", "", "", ""]);
       setSettings(false);
@@ -341,7 +424,7 @@ export function Assistant({
   function transcribe(clip: File) {
     if (!ai) return;
     void run("正在转写", async () => {
-      const transcript = await transcribeFile(base, clip);
+      const transcript = await transcribeFile(base, clip, mode);
       setMessage((m) => [m, transcript].filter(Boolean).join("\n"));
     });
   }
@@ -419,167 +502,240 @@ export function Assistant({
           disabled={!!busy}
           className="ai-config"
           aria-expanded={settings}
-          onClick={() => {
-            const preset = base
-              ? providers.find((p) => p.url === base && !!chat && !audio)
-              : providers[0];
-            setProviderURL(preset?.url || "");
-            setForm(
-              preset && !base
-                ? [preset.url, preset.model, "", ""]
-                : [...config, ""],
-            );
-            setSettings(!settings);
-            report("");
-          }}
+          aria-haspopup="dialog"
+          onClick={() => openSettings()}
         >
           <Settings2 />
           模型设置
         </button>
       </div>
       {settings && (
-        <div className="ai-settings">
-          {mobile && (
-            <p>
-              密钥仅在当前会话使用。请选支持浏览器跨域访问的服务，网页版允许预设服务商、硅基流动和
-              OpenAI。
-            </p>
-          )}
-          <label>
-            服务商
-            <select
-              value={providerURL}
-              disabled={!!busy || !ai}
-              onChange={(e) => {
-                const next = providers.find((p) => p.url === e.target.value);
-                setProviderURL(next?.url || "");
-                setForm(
-                  next
-                    ? [
-                        next.url,
-                        next.url === base && !audio && chat ? chat : next.model,
-                        "",
-                        "",
-                      ]
-                    : [base, chat, audio, ""],
-                );
-                report("");
-              }}
-            >
-              {providers.map((p) => (
-                <option key={p.url} value={p.url}>
-                  {p.name}
-                </option>
-              ))}
-              <option value="">自定义兼容接口</option>
-            </select>
-          </label>
-          {provider && (
-            <label>
-              对话模型
-              <select
-                disabled={!!busy || !ai}
-                value={form[1]}
-                onChange={(e) =>
-                  setForm([provider.url, e.target.value, "", form[3]])
-                }
+        <dialog
+          ref={dialog}
+          className="ai-dialog"
+          aria-labelledby="ai-title"
+          onCancel={(e) => {
+            e.preventDefault();
+            dismiss();
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <div className="ai-settings">
+            <div className="ai-line">
+              <h2 id="ai-title">{current[1]} · 模型设置</h2>
+              <span className="grow" />
+              <button
+                className="icon"
+                aria-label="关闭模型设置"
+                onClick={dismiss}
+                disabled={!!busy}
               >
-                {[...new Set([form[1], provider.model, ...models])].map(
-                  (id) => (
-                    <option key={id} value={id}>
-                      {id}
-                      {id === provider.model ? "（推荐）" : ""}
+                <X />
+              </button>
+            </div>
+            <div className="ai-recommend">
+              <strong>
+                <Sparkles size={16} />
+                推荐方案 · {recommended.name}
+              </strong>
+              <p>
+                {mode === "plan"
+                  ? "用对话模型回答问题、拆解计划。只需填写服务商的 API Key。"
+                  : mode === "tasks"
+                    ? "先用 SenseVoice 转写语音，再用 Qwen3-8B 提取任务、日期和优先级。"
+                    : "先用 SenseVoice 转写录音，再用 Qwen3-32B 整理讨论结论和待办。"}
+              </p>
+              {(provider !== recommended ||
+                form[1] !== recommendedModel(recommended) ||
+                (voice && form[2] !== speechModel)) && (
+                <button
+                  className="blue"
+                  onClick={() => {
+                    setForm([
+                      recommended.url,
+                      recommendedModel(recommended),
+                      voice ? speechModel : "",
+                      provider === recommended ? form[3] : "",
+                    ]);
+                    setProviderURL(recommended.url);
+                    report("");
+                  }}
+                >
+                  使用推荐方案
+                </button>
+              )}
+            </div>
+            <label>
+              服务商
+              <select
+                value={providerURL}
+                disabled={!!busy || !ai}
+                onChange={(e) => selectProvider(e.target.value)}
+              >
+                {providers
+                  .filter((p) => !voice || p === speech)
+                  .map((p) => (
+                    <option key={p.url} value={p.url}>
+                      {p.name}
                     </option>
-                  ),
-                )}
+                  ))}
+                <option value="">自定义兼容接口</option>
               </select>
             </label>
-          )}
-          <p>
-            {provider
-              ? "填写该服务商的 API Key 即可使用对话与任务提取。语音转写请选自定义接口。"
-              : "支持 Chat Completions 和 Audio Transcriptions。密钥留空表示无需密钥。"}
-            {base && !reuseKey && "保存后将替换本机原有配置和密钥。"}
-          </p>
-          {["服务地址", "对话模型", "转写模型", "API Key"].map((label, i) =>
-            provider && i < 3 ? null : (
-              <label key={label}>
-                {label}
-                <input
-                  type={i === 3 ? "password" : "text"}
-                  autoComplete="off"
-                  disabled={!!busy || !ai}
-                  value={form[i]}
-                  placeholder={
-                    [
-                      "https://example.com/v1",
-                      "生成回复、提取任务",
-                      "语音转文字",
-                      reuseKey ? "已保存，留空沿用原密钥" : "仅在当前设备使用",
-                    ][i]
+            {voice && provider === speech && (
+              <label>
+                转写模型
+                <select
+                  value={form[2]}
+                  onChange={(e) =>
+                    setForm([form[0], form[1], e.target.value, form[3]])
                   }
-                  onChange={(e) => {
-                    if (i === 3 || i === 0) {
-                      query.current++;
-                      setModels([]);
-                      setModelStatus("");
-                    }
-                    setForm(
-                      form.map((v, n) =>
-                        n === 3 && i === 0 ? "" : n === i ? e.target.value : v,
-                      ),
-                    );
-                  }}
-                />
+                >
+                  {[...new Set([form[2], speechModel, ...models.filter(isASR)])]
+                    .filter(Boolean)
+                    .map((id) => (
+                      <option key={id} value={id}>
+                        {id}
+                        {id === speechModel ? "（推荐）" : ""}
+                      </option>
+                    ))}
+                </select>
               </label>
-            ),
-          )}
-          {provider && (
-            <div className="ai-line">
-              <button
-                disabled={
-                  !ai ||
-                  !!busy ||
-                  (!reuseKey && !form[3].trim()) ||
-                  modelStatus === "正在获取模型列表…"
-                }
-                onClick={() => refreshModels(provider.url, form[3].trim())}
-              >
-                刷新模型
-              </button>
-              <small role="status">
-                {modelStatus ||
-                  "重新打开设置时自动从 " +
-                    new URL(provider.url).hostname +
-                    " 获取模型列表。"}
-              </small>
-            </div>
-          )}
-          <div className="ai-line">
-            <button
-              className="primary"
-              disabled={
-                !!busy ||
-                !ai ||
-                (!!provider &&
-                  !form[3].trim() &&
-                  (!reuseKey || chat === form[1]))
-              }
-              onClick={() => configure()}
-            >
-              保存设置
-            </button>
-            {base && (
-              <button
-                className="danger"
-                disabled={!!busy}
-                onClick={() => configure(true)}
-              >
-                清除配置和密钥
-              </button>
             )}
+            {provider && (
+              <label>
+                {textLabel}
+                <select
+                  disabled={!!busy || !ai}
+                  value={form[1]}
+                  onChange={(e) =>
+                    setForm([provider.url, e.target.value, form[2], form[3]])
+                  }
+                >
+                  {[
+                    ...new Set([
+                      recommendedModel(provider),
+                      form[1],
+                      ...models.filter(isText),
+                    ]),
+                  ].map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                      {id === recommendedModel(provider) ? "（推荐）" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <p>
+              {provider
+                ? voice
+                  ? "同一个 API Key 用于转写和文字处理。"
+                  : "填写所选服务商的 API Key。"
+                : "请填写兼容 Chat Completions 的接口" +
+                  (voice ? "，并确保支持 Audio Transcriptions。" : "。")}
+              {mobile ? "密钥仅保留在本次会话中。" : "密钥加密保存在本机。"}
+              {base && !reuseKey && "保存将替换此场景的配置。"}
+            </p>
+            {["服务地址", textLabel, "转写模型", "API Key"].map((label, i) =>
+              (provider && i < 3) || (!voice && i === 2) ? null : (
+                <label key={label}>
+                  {label}
+                  <input
+                    type={i === 3 ? "password" : "text"}
+                    autoComplete="off"
+                    disabled={!!busy || !ai}
+                    value={form[i]}
+                    placeholder={
+                      [
+                        "https://example.com/v1",
+                        "生成回复、提取任务",
+                        "语音转文字",
+                        reuseKey
+                          ? "已保存，留空沿用原密钥"
+                          : "仅在当前设备使用",
+                      ][i]
+                    }
+                    onChange={(e) => {
+                      if (i === 3 || i === 0) {
+                        query.current++;
+                        setModels([]);
+                        setModelStatus("");
+                      }
+                      setForm(
+                        form.map((v, n) =>
+                          n === 3 && i === 0
+                            ? ""
+                            : n === i
+                              ? e.target.value
+                              : v,
+                        ),
+                      );
+                    }}
+                  />
+                </label>
+              ),
+            )}
+            {provider && (
+              <div className="ai-line">
+                <button
+                  disabled={
+                    !ai ||
+                    !!busy ||
+                    (!reuseKey && !form[3].trim()) ||
+                    modelStatus === "正在获取模型列表…"
+                  }
+                  onClick={() => refreshModels(provider.url, form[3].trim())}
+                >
+                  刷新模型
+                </button>
+                <small role="status">
+                  {modelStatus ||
+                    "重新打开设置时自动从 " +
+                      new URL(provider.url).hostname +
+                      " 获取模型列表。"}
+                </small>
+              </div>
+            )}
+            {error && (
+              <p className="danger" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="ai-line ai-save">
+              <button
+                className="primary"
+                disabled={
+                  !!busy ||
+                  !ai ||
+                  (!!provider &&
+                    !form[3].trim() &&
+                    (!reuseKey || (chat === form[1] && audio === form[2])))
+                }
+                onClick={() => configure()}
+              >
+                保存设置
+              </button>
+              {base && (
+                <button
+                  className="danger"
+                  disabled={!!busy}
+                  onClick={() => configure(true)}
+                >
+                  清除配置和密钥
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        </dialog>
+      )}
+      {voice && !audio && (
+        <button className="ai-guide" onClick={() => openSettings()}>
+          <Mic size={17} />
+          配置语音转写和{mode === "tasks" ? "待办提取" : "录音总结"}
+          <span className="grow" />
+          选择推荐模型
+        </button>
       )}
       <div className="ai-compose">
         {mode !== "plan" && (
@@ -636,7 +792,7 @@ export function Assistant({
           {busy}…
         </p>
       )}
-      {error && (
+      {error && !settings && (
         <p role="alert" className="danger">
           {error}
         </p>

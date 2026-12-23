@@ -3,6 +3,22 @@ import { dateKey, day, make, type Item } from "./model";
 import { mobile } from "../mobile/mobile";
 import { mobileAI } from "../mobile/assistant";
 type Bridge = {
+  SceneSettings?(mode: string): Promise<string[]>;
+  SceneModels?(mode: string, base: string, key: string): Promise<string[]>;
+  SaveScene?(
+    mode: string,
+    base: string,
+    chat: string,
+    audio: string,
+    key: string,
+    reuse: boolean,
+  ): Promise<void>;
+  SceneTranscribe?(
+    mode: string,
+    base: string,
+    ext: string,
+    data: string,
+  ): Promise<string>;
   AISettings(): Promise<string[]>;
   AIModels(url: string, key: string): Promise<string[]>;
   SetAIModel(url: string, model: string): Promise<void>;
@@ -12,12 +28,41 @@ type Bridge = {
 };
 const desktop = (window as Window & { go?: { main: { App: Bridge } } }).go?.main
   .App;
-export const ai = mobile ? mobileAI : desktop;
-export async function transcribeFile(base: string, clip: File) {
+export function sceneAI(mode: string) {
+  if (mobile) return mobileAI(mode);
+  if (!desktop) return undefined;
+  return {
+    AISettings: () => desktop.SceneSettings?.(mode) ?? desktop.AISettings(),
+    AIModels: (url: string, key: string) =>
+      desktop.SceneModels?.(mode, url, key) ?? desktop.AIModels(url, key),
+    AskAI: (url: string, action: string, text: string) =>
+      desktop.AskAI(url, action, text),
+    SetAI: (
+      url: string,
+      chat: string,
+      audio: string,
+      key: string,
+      reuse = false,
+    ) =>
+      desktop.SaveScene?.(mode, url, chat, audio, key, reuse) ??
+      (reuse
+        ? desktop.SetAIModel(url, chat)
+        : desktop.SetAI(url, chat, audio, key)),
+  };
+}
+export const ai = sceneAI("tasks");
+export async function transcribeFile(base: string, clip: File, mode = "tasks") {
   if (!clip.size || clip.size > limit)
     throw Error("录音为空或超过 20 MiB，请重新录制");
-  if (mobile) return mobileAI.transcribe(base, clip);
+  if (mobile) return mobileAI(mode).transcribe(base, clip);
   if (!desktop) throw Error("无法使用语音服务");
+  if (desktop.SceneTranscribe)
+    return desktop.SceneTranscribe(
+      mode,
+      base,
+      clip.name.split(".").pop()!.toLowerCase(),
+      await encodeAudio(clip),
+    );
   return desktop.TranscribeAI(
     base,
     clip.name.split(".").pop()!.toLowerCase(),

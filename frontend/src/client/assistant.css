@@ -144,3 +144,77 @@
 .bear-ai .ai-drafts > .ai-line:first-child {
   padding-bottom: 8px;
 }
+
+.bear-ai .ai-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 72px #10183730;
+}
+.bear-ai .ai-dialog::backdrop {
+  background: #14193655;
+}
+.bear-ai .ai-dialog .ai-settings {
+  padding: 24px;
+  background: transparent;
+  gap: 16px;
+}
+.bear-ai .ai-dialog h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.bear-ai .ai-recommend,
+.bear-ai .ai-guide {
+  background: var(--hover);
+  color: var(--blue);
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+.bear-ai .ai-recommend strong,
+.bear-ai .ai-guide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bear-ai .ai-recommend p {
+  margin: 6px 0 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.bear-ai .ai-recommend button {
+  margin-top: 8px;
+}
+.bear-ai .ai-settings select,
+.bear-ai .ai-settings input {
+  height: 40px;
+  padding: 0 10px;
+}
+.bear-ai .ai-save {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+@media (max-width: 560px) {
+  .bear-ai .ai-dialog .ai-settings {
+    padding: 16px;
+    gap: 12px;
+  }
+  .bear-ai .ai-dialog h2 {
+    font-size: 17px;
+  }
+  .bear-ai .ai-guide {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .bear-ai .ai-dialog .ai-settings label {
+    grid-template-columns: 70px minmax(0, 1fr);
+  }
+}

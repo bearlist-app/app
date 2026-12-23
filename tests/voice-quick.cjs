@@ -180,6 +180,7 @@ async function test() {
                 AccountRequest: async () =>
                   JSON.stringify({ legacy: true, vip: true, orders: [], allowed: { assistant:true }, vipOnly: {} }),
                 AISettings: async () => window.config,
+                AIModels: async () => ["Qwen/Qwen3-8B","FunAudioLLM/SenseVoiceSmall"],
                 TranscribeAI: async (base, ext, data) => {
                   window.transfers++;
                   if (base !== model || !data.length) throw Error();
@@ -220,11 +221,13 @@ async function test() {
       assert.equal(await p.locator(".vq-mic").count(), 0);
       await tap(p.locator(".phoneTabs").getByText("更多"));
       await hit("AI 助手");
+      await hit("语音添加");
       await hit("模型设置");
-      await p.getByLabel("服务商").selectOption("");
-      await p.getByLabel("服务地址", { exact: true }).fill(model);
-      await p.getByLabel("对话模型", { exact: true }).fill("chat");
-      await p.getByLabel("转写模型", { exact: true }).fill("asr");
+      const popup = p.getByRole("dialog", {name:"语音添加 · 模型设置"});
+      assert.equal(await popup.getByRole("combobox",{name:"服务商"}).inputValue(),model);
+      assert.equal(await popup.getByRole("combobox",{name:"提取模型"}).inputValue(),"Qwen/Qwen3-8B");
+      assert.equal(await popup.getByRole("combobox",{name:"转写模型"}).inputValue(),"FunAudioLLM/SenseVoiceSmall");
+      await shot("models");
       await p.getByLabel("API Key", { exact: true }).fill("test-secret");
       await fits();
       await hit("保存设置");
@@ -345,7 +348,7 @@ async function test() {
       await hit("前往设置");
       await p.locator(".ai-settings").waitFor();
       assert.equal(
-        await p.getByLabel("服务地址", { exact: true }).inputValue(),
+        await p.getByRole("dialog").getByRole("combobox", {name: "服务商"}).inputValue(),
         model,
       );
     }

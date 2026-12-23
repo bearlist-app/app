@@ -126,3 +126,28 @@ func TestAIIntegration(t *testing.T) {
 		t.Fatal("settings not removed", err)
 	}
 }
+
+func TestAssistantScenes(t *testing.T) {
+	a := featureApp(t, true)
+	const url = "https://api.example.org/v1"
+	if err := a.SetAI(url, "plan", "legacy", "old"); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := a.readScene("tasks"); err != nil || c.Audio != "legacy" {
+		t.Fatal("legacy settings lost")
+	}
+	for _, mode := range []string{"tasks", "summary"} {
+		if err := a.SaveScene(mode, url, mode, "asr", mode, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a.SaveScene("tasks", "https://another.example.org", "m", "asr", "", true) == nil || a.SaveScene("../bad", url, "m", "asr", "key", false) == nil {
+		t.Fatal("untrusted scene")
+	}
+	for _, mode := range []string{"plan", "tasks", "summary"} {
+		c, err := a.readScene(mode)
+		if err != nil || c.Chat != mode || (mode != "plan" && c.Key != mode) {
+			t.Fatal("scene overwritten", mode)
+		}
+	}
+}
