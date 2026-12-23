@@ -12,20 +12,21 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { dateKey, day, labels, make, type Item } from "./model";
+import { dateKey, labels, make, type Item } from "./model";
 import { isTeam, parseQuick, repeatNames } from "./rules";
 import { get, save } from "./store";
 import "./assistant.css";
 
-type Bridge = {
-  AISettings(): Promise<string[]>;
-  AIModels(url: string, key: string): Promise<string[]>;
-  SetAIModel(url: string, model: string): Promise<void>;
-  SetAI(url: string, chat: string, audio: string, key: string): Promise<void>;
-  AskAI(url: string, mode: string, text: string): Promise<string>;
-  TranscribeAI(url: string, ext: string, data: string): Promise<string>;
-};
-const ai = (window as Window & { go?: { main: { App: Bridge } } }).go?.main.App;
+import { mobile } from "../mobile/mobile";
+import {
+  ai as assistant,
+  limit,
+  decodeReply,
+  transcribeFile,
+  createRecorder,
+  recordingFile,
+} from "./assistantApi";
+const ai = assistant;
 const providers = [
   {
     name: "DeepSeek",
@@ -63,59 +64,6 @@ const modes = [
     "录制讨论、导入音频或粘贴文字，提取结论与待办事项。",
   ],
 ] as const;
-const limit = 20 * 1024 * 1024;
-
-function decodeReply(raw: string): { answer: string; tasks: Item[] } {
-  const tasks: Item[] = [];
-  try {
-    const data = JSON.parse(
-      raw
-        .trim()
-        .replace(/^\x60{3}(?:json)?/i, "")
-        .replace(/\x60{3}$/, ""),
-    );
-    if (Array.isArray(data?.tasks)) {
-      for (const v of data.tasks.slice(0, 50)) {
-        if (typeof v?.title !== "string" || !v.title.trim()) continue;
-        const date =
-          typeof v.date === "string" &&
-          /^\d{4}-\d\d-\d\d$/.test(v.date) &&
-          dateKey(day(v.date)) === v.date
-            ? v.date
-            : dateKey();
-        const time =
-          date &&
-          typeof v.time === "string" &&
-          /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)
-            ? v.time
-            : "";
-        tasks.push(
-          make("task", v.title.trim(), {
-            list: "inbox",
-            date,
-            time,
-            priority: [1, 2, 3].includes(v.priority) ? v.priority : 0,
-          }),
-        );
-      }
-    }
-    const answer = typeof data?.answer === "string" ? data.answer : "";
-    if (answer || tasks.length) return { answer, tasks };
-  } catch {
-    /* Keep plain-text replies readable when the model omits JSON. */
-  }
-  return { answer: raw, tasks: [] };
-}
-
-function encodeAudio(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(Error("读取音频失败"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function Recording({
   busy,
   send,
@@ -132,7 +80,7 @@ function Recording({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [waiting, setWaiting] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
+  const recorder = useRef<ReturnType<typeof createRecorder> | null>(null);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -181,15 +129,12 @@ function Recording({
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const media = new MediaRecorder(stream, {
-        mimeType: "audio/webm",
-        audioBitsPerSecond: 64000,
-      });
+      const media = createRecorder(stream);
       recorder.current = media;
       const parts: Blob[] = [];
       let bytes = 0,
         failed = false;
-      media.ondataavailable = (e) => {
+      media.ondataavailable = (e: { data: Blob }) => {
         if (!e.data.size) return;
         bytes += e.data.size;
         if (bytes <= limit) parts.push(e.data);
@@ -205,11 +150,7 @@ function Recording({
         if (!alive.current) return;
         setRecording(false);
         if (!failed) {
-          choose(
-            new File(parts, ["录音", Date.now()].join("-") + ".webm", {
-              type: "audio/webm",
-            }),
-          );
+          choose(recordingFile(parts, media));
           if (bytes > limit)
             report("达到录音大小上限，已保留前 20 MiB 以内的片段");
         }
@@ -294,7 +235,13 @@ function Recording({
   );
 }
 
-export function Assistant({ open }: { open: (id: string) => void }) {
+export function Assistant({
+  open,
+  voiceSetup = false,
+}: {
+  open: (id: string) => void;
+  voiceSetup?: boolean;
+}) {
   const [mode, setMode] = useState<(typeof modes)[number][0]>("plan");
   const [settings, setSettings] = useState(false);
   const [config, setConfig] = useState(["", "", ""]);
@@ -340,9 +287,15 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   }, [settings, providerURL, base, audio]);
   useEffect(() => {
     ai?.AISettings()
-      .then(setConfig)
+      .then((values) => {
+        setConfig(values);
+        if (voiceSetup) {
+          setSettings(true);
+          setForm([...values, ""]);
+        }
+      })
       .catch((e) => report(String(e)));
-  }, []);
+  }, [voiceSetup]);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -388,11 +341,7 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   function transcribe(clip: File) {
     if (!ai) return;
     void run("正在转写", async () => {
-      const transcript = await ai.TranscribeAI(
-        base,
-        clip.name.split(".").pop()!.toLowerCase(),
-        await encodeAudio(clip),
-      );
+      const transcript = await transcribeFile(base, clip);
       setMessage((m) => [m, transcript].filter(Boolean).join("\n"));
     });
   }
@@ -490,6 +439,12 @@ export function Assistant({ open }: { open: (id: string) => void }) {
       </div>
       {settings && (
         <div className="ai-settings">
+          {mobile && (
+            <p>
+              密钥仅在当前会话使用。请选支持浏览器跨域访问的服务，网页版允许预设服务商、硅基流动和
+              OpenAI。
+            </p>
+          )}
           <label>
             服务商
             <select
@@ -560,7 +515,7 @@ export function Assistant({ open }: { open: (id: string) => void }) {
                       "https://example.com/v1",
                       "生成回复、提取任务",
                       "语音转文字",
-                      reuseKey ? "已保存，留空沿用原密钥" : "仅保存在这台电脑",
+                      reuseKey ? "已保存，留空沿用原密钥" : "仅在当前设备使用",
                     ][i]
                   }
                   onChange={(e) => {

@@ -19,11 +19,8 @@ export const extensionModules: [string, string, LucideIcon][] = [
   ["timeline", "时间线", ChartGantt],
   ["stats", "数据统计", ChartNoAxesCombined],
 ];
-if (!mobile)
-  extensionModules.push(
-    ["team", "共享协作", UsersRound],
-    ["assistant", "AI 助手", Sparkles],
-  );
+if (!mobile) extensionModules.push(["team", "共享协作", UsersRound]);
+extensionModules.push(["assistant", "AI 助手", Sparkles]);
 export const plannerShortcut = (page: string) => page === "timeline";
 function locked(page: string) {
   const { member } = get();
@@ -36,9 +33,10 @@ export function ExtensionBadge({ page }: { page: string }) {
     </small>
   ) : null;
 }
-export function ExtensionView(props: PlannerProps) {
+export function ExtensionView(props: PlannerProps & { voiceSetup?: boolean }) {
   if (locked(props.page)) return <Membership expanded />;
-  if (props.page === "assistant") return <Assistant open={props.open} />;
+  if (props.page === "assistant")
+    return <Assistant open={props.open} voiceSetup={props.voiceSetup} />;
   if (props.page === "team")
     return <Team lists={props.lists} open={props.open} />;
   return <Planner {...props} />;
