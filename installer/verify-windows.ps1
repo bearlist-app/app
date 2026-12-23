@@ -31,6 +31,32 @@ while ($row = $view.Fetch()) {
 }
 $view.Close()
 if ('Start' -notin $matched -or 'Desktop' -notin $matched) { throw 'Unexpected shortcut AppUserModelID' }
+# A resident tray process must be detected before Windows Installer removes the old product.
+$view = $db.OpenView('SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`')
+$view.Execute()
+$sequence = @{}
+while ($row = $view.Fetch()) {
+    $sequence[$row.StringData(1)] = $row.IntegerData(3)
+    if ($row.StringData(1) -eq 'BlockRunningClient' -and $row.StringData(2) -notmatch 'BEARLIST_RUNNING') {
+        throw 'Missing tray process condition'
+    }
+}
+$view.Close()
+if (!$sequence.WixCloseApplications -or $sequence.WixCloseApplications -ge $sequence.BlockRunningClient -or
+    $sequence.BlockRunningClient -ge $sequence.InstallValidate -or $sequence.InstallValidate -ge $sequence.RemoveExistingProducts) {
+    throw 'Invalid process check sequence'
+}
+$view = $db.OpenView('SELECT `Target`, `Attributes`, `Property` FROM `WixCloseApplication`')
+$view.Execute()
+$detected = $false
+while ($row = $view.Fetch()) {
+    if ($row.StringData(1) -cne '小熊清单.exe' -or $row.IntegerData(2) -notin 0,64) {
+        throw 'Unexpected target or unsafe application close flags'
+    }
+    if ($row.StringData(3) -ceq 'BEARLIST_RUNNING') { $detected = $true }
+}
+$view.Close()
+if (!$detected) { throw 'Missing tray process detector' }
 $dst = Join-Path $PWD ('build/msi-qa-' + [guid]::NewGuid().ToString('N'))
 $log = "$dst.log"
 $check = Start-Process -FilePath msiexec.exe -ArgumentList @('/a', ('"' + $pkg + '"'), '/qn', ('TARGETDIR="' + $dst + '"'), '/L*v', ('"' + $log + '"')) -WindowStyle Hidden -Wait -PassThru

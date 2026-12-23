@@ -17,9 +17,9 @@ if (!$ReuseBuild){
 node installer/windows-notices.mjs
 Assert-InstallerStep
 $out="build/BearList-$version-windows-amd64.msi"
-& "$Wix\candle.exe" -nologo -arch x64 "-dVersion=$version" -out build/installer/BearList.wixobj installer/BearList.wxs
+& "$Wix\candle.exe" -nologo -ext "$Wix\WixUtilExtension.dll" -arch x64 "-dVersion=$version" -out build/installer/BearList.wixobj installer/BearList.wxs
 Assert-InstallerStep
-& "$Wix\light.exe" -nologo -ext "$Wix\WixUIExtension.dll" -cultures:zh-cn -sval -spdb -out $out build/installer/BearList.wixobj
+& "$Wix\light.exe" -nologo -ext "$Wix\WixUIExtension.dll" -ext "$Wix\WixUtilExtension.dll" -cultures:zh-cn -sval -spdb -out $out build/installer/BearList.wixobj
 Assert-InstallerStep
 $hash=(Get-FileHash -LiteralPath $out).Hash
 "$hash  $(Split-Path -Leaf $out)" | Set-Content -Encoding ascii "$out.sha256"
