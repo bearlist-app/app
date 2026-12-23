@@ -112,7 +112,6 @@ import "C"
 import (
 	"errors"
 	"os"
-	"slices"
 
 	"fyne.io/systray"
 	"github.com/godbus/dbus/v5"
@@ -124,7 +123,7 @@ func platformOptions(o *options.App, main bool) {
 	slot := -1
 	if !main {
 		// runWidget is reached only after main validates --widget and its kind.
-		slot = slices.Index(widgetOrder, os.Args[2])
+		slot = widgetSlot()
 		// A layer surface must not be unmapped mid-way through its initial configure.
 		backend := os.Getenv("GDK_BACKEND")
 		if backend == "wayland" || backend == "" && os.Getenv("XDG_SESSION_TYPE") == "wayland" {
