@@ -59,6 +59,10 @@ async function main() {
             Cloud: async () => ["https://example.invalid", "小熊"],
             Save: async () => {},
             CheckUpdate: async () => "",
+            AISettings: async () => window.savedAI?.slice(0, 3) || ["", "", ""],
+            SetAI: async (...values) => {
+              window.savedAI = values;
+            },
             Sync: async (raw) => raw,
             ShowWidget: async (k) => {
               window.shown = k;
@@ -95,7 +99,49 @@ async function main() {
     await p.locator('[title="全部功能"]').click();
     assert.equal(await p.getByText("桌面小组件", { exact: true }).count(), 0);
     assert.equal(await p.locator('[title="桌面小组件"]').count(), 0);
-    await p.locator('[title="关闭"]').first().click();
+    await p.getByText("AI 助手", { exact: true }).click();
+    const settings = p.getByText("模型设置", { exact: true });
+    const service = p.getByLabel("服务商");
+    const apiKey = p.getByLabel("API Key");
+    const save = p.getByText("保存设置", { exact: true });
+    await settings.click();
+    assert.equal(await service.inputValue(), "https://api.deepseek.com");
+    assert.equal(await p.locator(".ai-settings input").count(), 1);
+    assert(await save.isDisabled());
+    await apiKey.fill("test-only");
+    await service.selectOption("https://api.moonshot.cn/v1");
+    assert.equal(await apiKey.inputValue(), "");
+    await service.selectOption("");
+    await p.getByLabel("转写模型").fill("test-audio");
+    await apiKey.fill("custom-only");
+    await p.getByLabel("服务地址").fill("https://example.invalid");
+    assert.equal(await apiKey.inputValue(), "");
+    for (const [url, model] of [
+      ["https://api.deepseek.com", "deepseek-flash"],
+      ["https://open.bigmodel.cn/api/paas/v4", "glm-4.7-flash"],
+      ["https://api.moonshot.cn/v1", "kimi-k3.1-pro"],
+    ]) {
+      await service.selectOption(url);
+      await apiKey.fill("  test-only  ");
+      await save.click();
+      await service.waitFor({ state: "hidden" });
+      assert.deepEqual(await p.evaluate(() => window.savedAI), [
+        url,
+        model,
+        "",
+        "test-only",
+      ]);
+      await settings.click();
+      assert.equal(await service.inputValue(), url);
+      assert.equal(await apiKey.inputValue(), "");
+    }
+    if (shots)
+      await p
+        .locator(".ai-settings")
+        .screenshot({ path: path.join(shots, "ai-providers.png") });
+    await p.getByText("清除配置和密钥").click();
+    await service.waitFor({ state: "hidden" });
+    assert.deepEqual(await p.evaluate(() => window.savedAI), ["", "", "", ""]);
     await p.locator('[title="设置"]').click();
     const dialog = p.locator(".settingsDialog");
     const tab = (name) =>

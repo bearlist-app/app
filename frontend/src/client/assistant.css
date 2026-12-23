@@ -99,6 +99,15 @@
   grid-template-columns: 75px minmax(0, 1fr);
   align-items: center;
 }
+.bear-ai .ai-settings select,
+.bear-ai .ai-settings input {
+  min-width: 0;
+  width: 100%;
+}
+.bear-ai .ai-settings small {
+  overflow-wrap: anywhere;
+}
+.bear-ai .ai-settings select,
 .bear-ai .ai-settings input,
 .bear-ai .ai-row input,
 .bear-ai .ai-row select {

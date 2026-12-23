@@ -24,6 +24,23 @@ type Bridge = {
   TranscribeAI(url: string, ext: string, data: string): Promise<string>;
 };
 const ai = (window as Window & { go?: { main: { App: Bridge } } }).go?.main.App;
+const providers = [
+  {
+    name: "DeepSeek",
+    url: "https://api.deepseek.com",
+    model: "deepseek-flash",
+  },
+  {
+    name: "智谱 GLM",
+    url: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4.7-flash",
+  },
+  {
+    name: "月之暗面 Kimi",
+    url: "https://api.moonshot.cn/v1",
+    model: "kimi-k3.1-pro",
+  },
+];
 const modes = [
   [
     "plan",
@@ -280,6 +297,8 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   const [settings, setSettings] = useState(false);
   const [config, setConfig] = useState(["", "", ""]);
   const [form, setForm] = useState(["", "", "", ""]);
+  const [providerURL, setProviderURL] = useState("");
+  const provider = providers.find((p) => p.url === providerURL);
   const [message, setMessage] = useState("");
   const [answer, setAnswer] = useState("");
   const [tasks, setTasks] = useState<Item[]>([]);
@@ -307,12 +326,18 @@ export function Assistant({ open }: { open: (id: string) => void }) {
   function configure(clear = false) {
     if (!ai) return;
     const [url, chat, audio, key] = form.map((v) => v.trim());
+    if (!clear && provider && !key) {
+      report("请填写 " + provider.name + " 的 API Key");
+      return;
+    }
     if (!clear && !url) {
       report("请填写服务地址");
       return;
     }
     void run("保存中", async () => {
-      await ai.SetAI(clear ? "" : url, chat, audio, key);
+      if (clear) await ai.SetAI("", "", "", "");
+      else if (provider) await ai.SetAI(provider.url, provider.model, "", key);
+      else await ai.SetAI(url, chat, audio, key);
       setConfig(await ai.AISettings());
       setForm(["", "", "", ""]);
       setSettings(false);
@@ -413,7 +438,15 @@ export function Assistant({ open }: { open: (id: string) => void }) {
           className="ai-config"
           aria-expanded={settings}
           onClick={() => {
-            setForm([...config, ""]);
+            const preset = base
+              ? providers.find(
+                  (p) => p.url === base && p.model === chat && !audio,
+                )
+              : providers[0];
+            setProviderURL(preset?.url || "");
+            setForm(
+              preset ? [preset.url, preset.model, "", ""] : [...config, ""],
+            );
             setSettings(!settings);
             report("");
           }}
@@ -424,36 +457,73 @@ export function Assistant({ open }: { open: (id: string) => void }) {
       </div>
       {settings && (
         <div className="ai-settings">
+          <label>
+            服务商
+            <select
+              value={providerURL}
+              disabled={!!busy || !ai}
+              onChange={(e) => {
+                const next = providers.find((p) => p.url === e.target.value);
+                setProviderURL(next?.url || "");
+                setForm(
+                  next
+                    ? [next.url, next.model, "", ""]
+                    : [base, chat, audio, ""],
+                );
+                report("");
+              }}
+            >
+              {providers.map((p) => (
+                <option key={p.url} value={p.url}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="">自定义兼容接口</option>
+            </select>
+          </label>
+          {provider && (
+            <small>
+              {provider.model} · {new URL(provider.url).hostname}
+            </small>
+          )}
           <p>
-            兼容 Chat Completions 和 Audio Transcriptions
-            的服务。保存时会覆盖原密钥，留空表示无需密钥。
+            {provider
+              ? "填写该服务商的 API Key 即可使用对话与任务提取。语音转写请选自定义接口。"
+              : "支持 Chat Completions 和 Audio Transcriptions。密钥留空表示无需密钥。"}
+            {base && "保存后将替换本机原有配置和密钥。"}
           </p>
-          {["服务地址", "对话模型", "转写模型", "API 密钥"].map((label, i) => (
-            <label key={label}>
-              {label}
-              <input
-                type={i === 3 ? "password" : "text"}
-                autoComplete="off"
-                disabled={!!busy || !ai}
-                value={form[i]}
-                placeholder={
-                  [
-                    "https://example.com/v1",
-                    "生成回复、提取任务",
-                    "语音转文字",
-                    "仅保存在这台电脑",
-                  ][i]
-                }
-                onChange={(e) =>
-                  setForm(form.map((v, n) => (n === i ? e.target.value : v)))
-                }
-              />
-            </label>
-          ))}
+          {["服务地址", "对话模型", "转写模型", "API Key"].map((label, i) =>
+            provider && i < 3 ? null : (
+              <label key={label}>
+                {label}
+                <input
+                  type={i === 3 ? "password" : "text"}
+                  autoComplete="off"
+                  disabled={!!busy || !ai}
+                  value={form[i]}
+                  placeholder={
+                    [
+                      "https://example.com/v1",
+                      "生成回复、提取任务",
+                      "语音转文字",
+                      "仅保存在这台电脑",
+                    ][i]
+                  }
+                  onChange={(e) =>
+                    setForm(
+                      form.map((v, n) =>
+                        n === 3 && i === 0 ? "" : n === i ? e.target.value : v,
+                      ),
+                    )
+                  }
+                />
+              </label>
+            ),
+          )}
           <div className="ai-line">
             <button
               className="primary"
-              disabled={!!busy || !ai}
+              disabled={!!busy || !ai || (!!provider && !form[3].trim())}
               onClick={() => configure()}
             >
               保存设置
