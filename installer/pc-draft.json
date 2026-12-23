@@ -1,24 +1,29 @@
 {
-  "run": 51243725433,
-  "commit": "208f40da84d00fdadb405652ab516e41f5c1b728",
+  "run": 51288618111,
+  "commit": "e6153ff62c1bf1aecda939b2226332d8cf7a475e",
   "signatures": {
     "windows-amd64": {
-      "Version": "2.2.7",
+      "Version": "2.2.8",
       "Platform": "windows-amd64",
-      "SHA256": "af8340db803f0b240deea8aef622ad721a4e0e50843e6f6b834e0f3c01221e78",
-      "Signature": "4NL5KC5wsXzTxw1pZgZx6tEJ/NvAG+oIjjgaNT56nv25Smx/h1/1trSvDuJbCHz4prw/WU/OQ7ovSnETSR+HAQ=="
+      "SHA256": "1d43f3d45f60b56e87345cc1841ccc515ab3698dc7f95eed99c89d42a6003fdd",
+      "Signature": "f2jc9Q43F/YRTxA49OXoCCLwbarzXAn2kY98t2/uYkV6bLMYLBr8p6/XeNDHieRwv7e7vwY68rjoputNtQZxAQ=="
     },
     "darwin-arm64": {
-      "Version": "2.2.7",
+      "Version": "2.2.8",
       "Platform": "darwin-arm64",
-      "SHA256": "0285904599845a065459c59eab8dfe94ef9d415e3e173721c4a0763207589116",
-      "Signature": "LbR4eRa/Gi1sOCFPXgFMvFyfAw0X7mE7iKy2AVQnQ9eHR32gcf+ph/kWVWjQDHZULZwo2+Q0lOSRwaFZjrl9BQ=="
+      "SHA256": "45a4f7a4890c7fab47c32e0788003ec3b0eec26dc971decb08b7755123adffdc",
+      "Signature": "HxC1/9kpbqvkaYkHz9iPW8p2H/+lYmKpFHXD/vR3DpUeWrEJFLsQZ30rI+3CGBDSd0ZUkkgXf/yWmC+oKOKpDQ=="
     },
     "linux-amd64": {
-      "Version": "2.2.7",
+      "Version": "2.2.8",
       "Platform": "linux-amd64",
-      "SHA256": "4355b2df13f3cd1065e387ffc0a7f3f493460e69177b08245fbcf890124fd639",
-      "Signature": "wnHrGxKM+HKttgCBFCGbCFCh52a/FshCGoZfVObu+YLFfQAGsq5Ii1DvI51irYvC6hDSTZf7PJSgU3qJJwD2DA=="
+      "SHA256": "f97d139e05b3cd86054c23677537fab51f5c6832cb821584a1b0b6e2bbd02df0",
+      "Signature": "GcY3EnhYtAiGAc+0choJL+mpC9DDfBtp94PC3BnEHm5PEgYOnEW0lnz9ilvfkNkn9oC8z+fqn5TxPou3bGAmBA=="
     }
+  },
+  "android": {
+    "source": "72091b5ede3b543214eee8a033ece7c914ff6823e37b82381a7487e20f2f38d6",
+    "signed": "7f35a28baea7b7eef2eac5bc9031d7e2d583a024a96cc2c215bd31bf168531de",
+    "patch": "191827ff5a5b127f345fab0bfd4dab27eed074cb3db1e0f830e54f79415beb19"
   }
 }

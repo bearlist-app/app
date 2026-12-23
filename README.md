@@ -45,17 +45,16 @@ GitHub Actions 在 main、codex/release/desktop 和拉取请求上验证打包�
 
 打包会核对各平台文件及 SHA-256 摘要。macOS 构建机解压交付的 Xcode 工程，使用 iOS 设备 SDK 编译 arm64 应用。此检查不需要证书。IPA 导出另需 Apple 团队、证书与描述文件。
 
-## PC 安装包与官网草稿
+## 四端安装包与官网草稿
 
-1. 在 app 仓库配置 Actions Secrets。BEAR_PUBLIC_URL 是独立 Cloud 的 HTTPS 根地址，最终会内置到应用中，不能包含凭据。BEAR_CLI_KEY 使用官网生成的全部平台、仅草稿令牌。桌面签名种子仅由受信任的签名环境持有。
-2. 检查 frontend/package.json、锁文件、macOS Info.plist、installer/clients.json 的构建号和 installer/pc-notes.yaml 中的版本。三个平台共用一个版本号，在各自的 title、changes、compatibility 中分别写明本平台的更新和兼容性，features 可复用通用功能清单。经测试后将本次提交同步至 `codex/release/desktop`。该分支自动构建 Windows x64、macOS arm64 和 Linux x64，检查 Cloud 和安装包摘要。等待同一次构建全部成功。
-3. 在审核过的源码目录用 Python 3.10 以上运行以下命令。先加载 tools/mirrors.sh 或 tools/mirrors.ps1，再通过可信的本机凭据管理器向 GH_TOKEN 提供 GitHub Actions 只读令牌。CLI 从官网仓库的 cmd/bearlist 编译。Windows 下可使用对应的 exe。签名种子放在仓库之外。
+1. 在 app 仓库配置 Actions Secrets。`BEAR_PUBLIC_URL` 指向独立 Cloud 的 HTTPS 根地址，`BEAR_CLI_KEY` 使用官网全部平台、仅草稿令牌。官网容器的 `SITE_APK_SHA256` 必须匹配正式 Android 证书。签名密钥和密码只保存在受信任的签名环境中。
+2. 核对版本、构建号、平台更新说明后推送 `codex/release/desktop`。等待同一轮 Windows x64、macOS arm64、Linux x64 和 Android 全部通过。Android 的 CI 证书仅用于检查。
+3. 在 `codex/release/pc-drafts` 工作树合入该打包提交。校验 GitHub 原始归档及其清单，使用 Android SDK 的 apksigner 在本机将此次 CI 的 APK 用正式证书签名，另存为 `SIGNED_APK` 指向的文件。将 `BEAR_ANDROID_TOOLS` 设为 SDK 的 build-tools/35.0.0 目录，并配置 Java。用与官网匹配的 CLI 预检整批文件。
 
 ~~~sh
 go build -o build/sign-update ./tools/release
-python3 installer/pc_release.py sign --run "$RUN_ID" --commit "$APP_SHA" --signer build/sign-update --key "$SIGNING_KEY_PATH" --out "build/pc-$RUN_ID" --cli "$CLI_PATH"
+python3 installer/pc_release.py sign --run "$RUN_ID" --commit "$APP_SHA" --signer build/sign-update --key "$SIGNING_KEY_PATH" --out "build/batch-$RUN_ID" --cli "$CLI_PATH" --apk "$SIGNED_APK" --transfer "build/$RUN_ID.b64"
 ~~~
 
-脚本核对仓库、分支、提交、工作流、归档摘要、平台、版本、构建号和服务地址。可使用 --cache 指向提前下载的三份 GitHub 原始 ZIP，文件名采用各自的产物名加 .zip。脚本将生成三个安装包、更新签名和合并清单，通过官网 CLI 预检后才会写入 installer/pc-draft.json。该请求只包含公开的构建编号、提交号和签名清单。
-
-4. 在 `codex/release/pc-drafts` 合入已审核的发布工具和版本说明，提交生成的 installer/pc-draft.json 并推送。此分支更新该文件或 pc-draft.yml 都会触发草稿任务。工作流从指定构建重新下载产物，使用固定版本的官网 CLI 校验并以 --draft 分片上传到官网。构建机只向官网提交安装包，拒绝外部上传地址和重定向。仅最后的上传步骤使用 BEAR_CLI_KEY。上传后自动查询任务状态。如果所有平台已显示「官网已接收」，但最后提交中断，可在一小时内给 installer/pc-draft.json 增加 resume 字段，值为官网任务号，推送后只核对并续交原任务。若尚未传完或已过期，请去掉该字段重新上传。新一轮签名会生成不含 resume 的请求。发版人核对平台、版本和兼容性后，在官网后台一次确认整批上线。不要把安装包或密钥提交到 Git。
+4. 只提交公开的签名清单 `installer/pc-draft.json` 和已审查的发布脚本。不要提交安装包、私钥、密码或发布令牌。推送后手动触发本分支的 pc-draft.yml，参数 apk_delta 为上一步生成的 .b64 文件内容。它仅包含正式 APK 相对于 CI 文件的公开二进制差异。工作流核对原始构建、差异和最终文件的摘要，并用 apksigner 核验发行证书。三个桌面更新签名由官网 CLI 验证。
+5. 仅上传步骤使用官网令牌。CLI 将四端作为同一份草稿提交，查询状态后由发版人在官网后台一次审核。仅在全部文件已接收且最后提交中断时，可在一小时内将官网任务号写到 pc-draft.json 的 resume 字段，推送后用原参数续交。

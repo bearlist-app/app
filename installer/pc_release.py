@@ -1,5 +1,6 @@
-"""Verify a desktop Actions run. Sign offline, then submit the same files via CLI."""
+"""Verify the four-platform build, prepare offline signatures and check the CLI batch."""
 import argparse
+import android_transfer
 import hashlib
 import io
 import json
@@ -52,7 +53,8 @@ def metadata(run_id, commit):
 
 def unpack(raw, archive_hash, platform, cfg, version):
     require("sha256:" + hashlib.sha256(raw).hexdigest() == archive_hash, "Actions 归档摘要不匹配")
-    name = f"BearList-{version}-{PACKAGES[platform]}"
+    suffix = "android.apk" if platform == "android" else PACKAGES[platform]
+    name = f"BearList-{version}-{suffix}"
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         entries = [e for e in archive.infolist() if not e.is_dir()]
         require(len(entries) == 3 and all(0 < e.file_size <= 256 << 20 for e in entries), "归档内容异常")
@@ -62,7 +64,7 @@ def unpack(raw, archive_hash, platform, cfg, version):
         payload = archive.read(files[name])
     digest = hashlib.sha256(payload).hexdigest()
     require(manifest["version"] == version and manifest["applicationId"] == cfg["applicationId"]
-            and manifest["buildNumber"] == cfg["buildNumber"] and manifest["targets"] == ["desktop"]
+            and manifest["buildNumber"] == cfg["buildNumber"] and manifest["targets"] == (["android"] if platform == "android" else ["desktop"])
             and manifest["updates"] == SITE and cfg["updates"] == SITE
             and re.fullmatch(r"https://[a-zA-Z0-9.-]+(:\d+)?", manifest["server"])
             and manifest["files"] == [{"name": name, "sha256": digest}], "构建配置或安装包摘要错误")
@@ -79,6 +81,8 @@ def main():
     p.add_argument("--cache", type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--cli", required=True, type=Path)
+    p.add_argument("--apk", type=Path, help="本机已签名的正式 APK")
+    p.add_argument("--transfer", type=Path, help="另存公开签名差异，用作草稿任务输入")
     args = p.parse_args()
     sign = args.mode == "sign"
     if sign:
@@ -94,7 +98,12 @@ def main():
     out = args.out.resolve()
     batch = {"version": version, "buildNumber": cfg["buildNumber"], "files": []}
     server = None
-    for platform in PACKAGES:
+    if sign:
+        require(args.apk and args.transfer, "四端发布需要本机签名的 APK 和传输文件路径")
+    else:
+        require(not args.apk and not args.transfer and "android" in request, "缺少 Android 签名记录")
+    platforms = ["android", *PACKAGES]
+    for platform in platforms:
         matches = [a for a in artifacts if a["name"] == "client-" + platform and not a["expired"]]
         require(len(matches) == 1, "缺少有效产物或出现重复平台 " + platform)
         a = matches[0]
@@ -103,6 +112,9 @@ def main():
         m, name, payload = unpack(raw, a["digest"], platform, cfg, version)
         require(server is None or server == m["server"], "安装包的同步地址不一致")
         server = m["server"]
+        if platform == "android":
+            batch["files"].append(android_transfer.prepare(payload, out / name, request, args.apk, args.transfer))
+            continue
         (out / name).write_bytes(payload)
         batch["files"].append(m["files"][0])
     save(out / "clients.json", batch)
@@ -113,10 +125,11 @@ def main():
                            cwd=ROOT, check=True)
             request["signatures"][platform] = json.loads(path.read_text("utf8"))
         else:
-            save(path, request["signatures"][platform])
+            # Match the offline Go signer (no trailing newline).
+            path.write_bytes(json.dumps(request["signatures"][platform], indent=2).encode("utf8"))
     (out / "notes.yaml").write_bytes(NOTES.read_bytes())
     subprocess.run([args.cli.resolve(), "release", "publish", "--manifest", out / "clients.json",
-                    "--notes", out / "notes.yaml", "--target", ",".join(PACKAGES), "--draft", "--dry-run"], check=True)
+                    "--notes", out / "notes.yaml", "--target", ",".join(platforms), "--draft", "--dry-run"], check=True)
     sums = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in sorted(out.iterdir())]
     (out / "SHA256SUMS.txt").write_text("".join(sums), "utf8", newline="\n")
     if sign:

@@ -1,9 +1,11 @@
-name: PC 安装包上传官网草稿
+name: 四端安装包上传官网草稿
 on:
-  push:
-    branches: [codex/release/pc-drafts]
-    paths: ['installer/pc-draft.json', '.github/workflows/pc-draft.yml']
   workflow_dispatch:
+    inputs:
+      apk_delta:
+        type: string
+        description: 本机签名 APK 与 Actions 产物的公开差异，仅接受本次清单对应的内容
+        required: true
 permissions:
   contents: read
   actions: read
@@ -24,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bearlist-app/website
-          ref: 4c46c5c7758d83099bc15a3c1b7540e5548b2729
+          ref: efbaa7337e345dbbc0a5666c008510f103ab8260
           path: website-cli
           persist-credentials: false
       - name: Build CLI with mirror configuration
@@ -34,10 +36,13 @@ jobs:
           export GOTOOLCHAIN="go$(awk '/^go / {print $2;exit}' go.mod)"
           go test ./cmd/bearlist ./internal/pub
           go build -trimpath -o "$RUNNER_TEMP/bearlist" ./cmd/bearlist
-      - name: Verify original Actions artifacts and desktop signatures
+      - name: Verify original Actions artifacts and four signed packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          BEAR_APK_DELTA=$(jq -er '.inputs.apk_delta' "$GITHUB_EVENT_PATH")
+          export BEAR_APK_DELTA
+          export BEAR_ANDROID_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           python3 installer/pc_release.py verify --out "$RUNNER_TEMP/pc" --cli "$RUNNER_TEMP/bearlist"
           (cd "$RUNNER_TEMP/pc" && sha256sum -c SHA256SUMS.txt)
       - name: Upload to the website using the official CLI (draft only)
@@ -61,12 +66,12 @@ jobs:
           fi
           cd "$RUNNER_TEMP/pc"
           "$cli" release publish --manifest clients.json --notes notes.yaml \
-            --target windows-amd64,darwin-arm64,linux-amd64 --draft "${resume[@]}" | tee "$RUNNER_TEMP/result"
+            --target android,windows-amd64,darwin-arm64,linux-amd64 --draft "${resume[@]}" | tee "$RUNNER_TEMP/result"
           task=$(awk '$1=="任务" {print $2}' "$RUNNER_TEMP/result")
           [[ "$task" =~ ^[a-f0-9]{64}$ ]]
           state=$("$cli" release status "$task")
           case "$state" in
-            "$task draft "*) echo "官网已保存三端安装包草稿，等待后台确认。" ;;
+            "$task draft "*) echo "官网已保存四端安装包草稿，等待后台确认。" ;;
             "$task published "*) echo "官网已接收该批次，后台已发布。" ;;
             *) echo "::error::官网尚未确认接收草稿"; exit 1 ;;
           esac | tee -a "$GITHUB_STEP_SUMMARY"
