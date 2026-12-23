@@ -1,4 +1,4 @@
-import {refreshMember} from "./extensionStore";
+import { refreshMember } from "./extensionStore";
 import "./membership.css";
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { Crown, RefreshCw } from "lucide-react";
@@ -24,7 +24,13 @@ export function openPlatform(link: string) {
 }
 const amount = (v: number) => "¥" + (v / 100).toFixed(2);
 const channelName = (v: string) => (v === "wechat" ? "微信支付" : "支付宝");
-export function Membership({ expanded = false }: { expanded?: boolean }) {
+export function Membership({
+  expanded = false,
+  account,
+}: {
+  expanded?: boolean;
+  account?: string;
+}) {
   const { member: m, memberError } = useSyncExternalStore(subscribe, get);
   const [visible, show] = useState(expanded),
     [days, choose] = useState(0),
@@ -69,8 +75,22 @@ export function Membership({ expanded = false }: { expanded?: boolean }) {
   return (
     <section className={"membership" + (expanded ? " featured" : "")}>
       <header>
-        <Crown size={20} />
-        <strong>
+        {account && (
+          <>
+            <img src="/bear-192.png" alt="" width={46} height={46} />
+            <b className="memberName">{account}</b>
+          </>
+        )}
+        <strong
+          className={
+            account
+              ? m.vip && !memberError
+                ? "memberStatus isVip"
+                : "memberStatus"
+              : undefined
+          }
+        >
+          <Crown size={account ? 15 : 20} />{" "}
           {memberError
             ? "会员状态待确认"
             : m.vip

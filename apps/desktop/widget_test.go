@@ -44,3 +44,26 @@ func TestRejectDamagedSecrets(t *testing.T) {
 		t.Fatal("corrupt data accepted")
 	}
 }
+
+func TestWidgetSlots(t *testing.T) {
+	original := widgets
+	defer func() { widgets = original }()
+	widgets = make(map[string]*widgetProcess)
+	for i, kind := range widgetOrder {
+		slot := freeWidgetSlot()
+		if slot != i {
+			t.Fatalf("slot %d for %s", slot, kind)
+		}
+		widgets[kind] = &widgetProcess{slot: slot}
+	}
+	delete(widgets, "task")
+	if freeWidgetSlot() != 0 {
+		t.Fatal("top right should be available")
+	}
+	for _, v := range []string{"-1", "5", "bad", ""} {
+		t.Setenv("BEAR_WIDGET_SLOT", v)
+		if widgetSlot() != 0 {
+			t.Fatal(v)
+		}
+	}
+}

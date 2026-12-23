@@ -1,0 +1,277 @@
+const { chromium, webkit } = require("playwright");
+const assert = require("node:assert/strict"),
+  path = require("node:path"),
+  fs = require("node:fs");
+const root = path.resolve(__dirname, "../frontend/dist-client"),
+  origin = "http://127.0.0.1";
+const engine = process.env.BEAR_ENGINE === "webkit" ? webkit : chromium;
+const shots = process.env.BEAR_SHOTS;
+async function main() {
+  const browser = await engine.launch(
+    engine === chromium && process.platform === "win32"
+      ? { channel: "msedge" }
+      : {},
+  );
+  const errors = [];
+  async function page(width, height) {
+    const p = await browser.newPage({
+      viewport: { width, height },
+      screen: { width: 1440, height: 900 },
+      locale: "zh-CN",
+      deviceScaleFactor: 1.25,
+    });
+    p.setDefaultTimeout(15000);
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    await p.route("**/*", (r) => {
+      const u = new URL(r.request().url());
+      const f = path.resolve(
+        root,
+        "." + (u.pathname === "/" ? "/index.html" : u.pathname),
+      );
+      return f.startsWith(root + path.sep) &&
+        u.origin === origin &&
+        fs.existsSync(f)
+        ? r.fulfill({ path: f })
+        : r.abort();
+    });
+    return p;
+  }
+  try {
+    const p = await page(1280, 800);
+    await p.addInitScript(() => {
+      const handlers = {};
+      window.runtime = {
+        EventsOn: (n, f) => {
+          handlers[n] = f;
+          return () => delete handlers[n];
+        },
+      };
+      window.emit = (n, ...args) => handlers[n](...args);
+      window.go = {
+        main: {
+          App: {
+            ResumeLogin: async () => true,
+            Load: async () => JSON.stringify({ version: 1, items: [] }),
+            LegacyAvailable: async () => false,
+            Cloud: async () => ["https://example.invalid", "小熊"],
+            Save: async () => {},
+            CheckUpdate: async () => "",
+            Sync: async (raw) => raw,
+            ShowWidget: async (k) => {
+              window.shown = k;
+            },
+            CloseWidget: async (k) => {
+              window.closedKind = k;
+            },
+            UpdateWidget: async (k, data) => {
+              window.sent = JSON.parse(data);
+            },
+            AccountRequest: async (_, op) =>
+              JSON.stringify(
+                op.startsWith("member/")
+                  ? {
+                      vip: true,
+                      revision: 1,
+                      until: Date.now() + 86400000,
+                      now: Date.now(),
+                      orders: [],
+                      vipOnly: {},
+                      prices: {},
+                      channels: [],
+                      allowed: {},
+                    }
+                  : { legacy: true },
+              ),
+            CalendarData: async () => "",
+            Services: async () => ({}),
+          },
+        },
+      };
+    });
+    await p.goto(origin);
+    await p.locator('[title="全部功能"]').click();
+    assert.equal(await p.getByText("桌面小组件", { exact: true }).count(), 0);
+    assert.equal(await p.locator('[title="桌面小组件"]').count(), 0);
+    await p.locator('[title="关闭"]').first().click();
+    await p.locator('[title="设置"]').click();
+    const dialog = p.locator(".settingsDialog");
+    const tab = (name) =>
+      p.locator('.prefSidebar [title="' + name + '"]').click();
+    async function shot(name, loc = dialog) {
+      if (shots)
+        await loc.screenshot({ path: path.join(shots, name + ".png") });
+    }
+    const sync = p.locator('[aria-label="同步方式"]');
+    await p.locator(".syncOK").waitFor();
+    await shot("account");
+    await sync.selectOption("0");
+    assert.equal(await sync.inputValue(), "0");
+    for (const name of ["软件更新", "本机数据", "快捷键", "桌面小组件"]) {
+      await tab(name);
+      assert.equal(await p.locator(".prefBody h2:visible").innerText(), name);
+    }
+    assert.equal(await dialog.getByRole("switch").count(), 5);
+    const task = p.getByRole("switch", { name: "任务小组件" });
+    await task.click();
+    await p.waitForFunction(() => window.shown === "task");
+    await p.evaluate(() =>
+      window.emit(
+        "widget-action",
+        "task",
+        JSON.stringify({ kind: "ready", page: "today", prefs: { size: 15 } }),
+      ),
+    );
+    await p.waitForFunction(() => window.sent?.prefs.size === 15);
+    assert.equal(await task.getAttribute("aria-checked"), "true");
+    await shot("widgets");
+    p.once("dialog", (d) => d.accept());
+    await p.getByText("恢复默认布局").click();
+    await p.waitForFunction(() => window.sent.layout > 0);
+    await p.getByLabel("任务选项").click();
+    await shot("task");
+    await p.getByLabel("字号").selectOption("17");
+    await p.waitForFunction(() => window.sent.prefs.size === 17);
+    await p.evaluate(() =>
+      window.emit(
+        "widget-action",
+        "task",
+        JSON.stringify({ kind: "preferences", patch: { locked: true } }),
+      ),
+    );
+    await p
+      .locator('[aria-label="锁定位置和大小"][aria-checked=true]')
+      .waitFor();
+    for (const theme of [
+      "sky",
+      "plum",
+      "forest",
+      "graphite",
+      "sand",
+      "night",
+    ]) {
+      await p.evaluate(
+        (t) => (document.documentElement.dataset.theme = t),
+        theme,
+      );
+      for (const [width, height] of [
+        [1280, 800],
+        [830, 560],
+        [560, 480],
+      ]) {
+        await p.setViewportSize({ width, height });
+        const fit = await dialog.evaluate(
+          (e) =>
+            [
+              e,
+              e.querySelector(".prefBody"),
+              e.querySelector(".prefOptions"),
+            ].every((n) => n.scrollWidth <= n.clientWidth + 1) &&
+            e.getBoundingClientRect().width <= innerWidth,
+        );
+        assert(fit, theme + " " + width);
+      }
+    }
+    await shot("compact");
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await shot("night");
+    await p.getByLabel("返回小组件列表").click();
+    await p.evaluate(() => window.emit("tray-widget", "task"));
+    await p.waitForFunction(() => window.closedKind === "task");
+    await p.locator('[aria-label="任务小组件"][aria-checked=false]').waitFor();
+    const w = await page(280, 530);
+    await w.addInitScript(() => {
+      Object.defineProperty(navigator, "platform", { value: "Win32" });
+      localStorage.setItem(
+        "bear-widget-position-task",
+        JSON.stringify({ x: 25, y: 20, w: 390, h: 530 }),
+      );
+      window.runtime = {
+        EventsOn: (n, f) => {
+          if (n === "widget-data") window.receive = f;
+          return () => {};
+        },
+        WindowSetMinSize: (w, h) => (window.min = [w, h]),
+        WindowSetMaxSize() {},
+        WindowGetPosition: async () => ({ x: -1, y: -1 }),
+        Quit: () => (window.exited = true),
+      };
+      window.go = {
+        main: {
+          WidgetBridge: {
+            Kind: async () => "task",
+            Slot: async () => 0,
+            Place: async (x, y, w, h, locked) => {
+              window.pos = [x, y];
+              window.size = [w, h];
+              window.lock = locked;
+            },
+            Action: async (raw) => {
+              const a = JSON.parse(raw);
+              if (a.kind === "ready")
+                window.receive(
+                  JSON.stringify({
+                    page: "today",
+                    today: "2026-12-22",
+                    rows: [
+                      { id: "1", title: "信息化项目建设单位集团发文" },
+                      { id: "2", title: "整理会议纪要" },
+                    ],
+                    lists: [],
+                    cloud: true,
+                    theme: "sky",
+                    layout: 0,
+                    prefs: a.prefs,
+                  }),
+                );
+              else window.action = a;
+            },
+          },
+        },
+      };
+    });
+    await w.goto(origin);
+    await w.waitForFunction(() => window.pos);
+    const { pos, size, right } = await w.evaluate(() => ({
+      pos: window.pos,
+      size: window.size,
+      right: Math.round(
+        Math.max(0, screen.availWidth - 300) * devicePixelRatio,
+      ),
+    }));
+    assert.deepEqual(size, [280, 530]);
+    assert.equal(await w.evaluate(() => window.lock), false);
+    assert.deepEqual(pos, [right, 30]);
+    assert.equal(await w.locator('[title="关闭"]').count(), 0);
+    await shot("desktop", w.locator(".widget"));
+    await w.evaluate(() => {
+      window.pos = [7, 42];
+      window.receive(
+        JSON.stringify({
+          page: "today",
+          today: "2026-12-22",
+          rows: [],
+          lists: [],
+          layout: 1,
+          prefs: { locked: true },
+        }),
+      );
+    });
+    await w.waitForFunction(() => window.lock);
+    assert.deepEqual(await w.evaluate(() => window.pos), [right, 30]);
+    await w.locator(".widgetMore").click();
+    await shot("menu", w.locator(".widget"));
+    await w.getByText("关闭", { exact: true }).click();
+    await w.waitForFunction(() => window.exited);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), "desktop settings and widgets passed");
+  } finally {
+    await browser.close();
+  }
+}
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
