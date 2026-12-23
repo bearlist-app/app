@@ -94,6 +94,10 @@ func (a *App) SaveScene(mode, base, chat, audio, key string, reuse bool) error {
 	}
 	path := filepath.Join(a.profileDir(), sceneFile(mode))
 	if base == "" {
+		// A missing scene inherits legacy preferences. An explicit clear must not.
+		if mode != "plan" {
+			return writeAISettings(path, aiSettings{})
+		}
 		err := os.Remove(path)
 		if os.IsNotExist(err) {
 			return nil
@@ -111,6 +115,9 @@ func (a *App) SaveScene(mode, base, chat, audio, key string, reuse bool) error {
 	if c.Chat == "" && c.Audio == "" {
 		return errors.New("请至少填写一种模型名称")
 	}
+	return writeAISettings(path, c)
+}
+func writeAISettings(path string, c aiSettings) error {
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err

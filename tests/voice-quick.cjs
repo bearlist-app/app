@@ -89,7 +89,7 @@ async function test() {
       await p.evaluate(() =>
         [
           ...document.querySelectorAll(
-            "body,.quick,.vq-panel,.vq-actions,.vq-row,.ai-settings",
+            "body,.quick,.vq-panel,.vq-actions,.vq-row,.ai-settings,.ai-dialog",
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 2)
@@ -228,7 +228,6 @@ async function test() {
       assert.equal(await popup.getByRole("combobox",{name:"提取模型"}).inputValue(),"Qwen/Qwen3-8B");
       assert.equal(await popup.getByRole("combobox",{name:"转写模型"}).inputValue(),"FunAudioLLM/SenseVoiceSmall");
       await shot("models");
-      await p.getByLabel("API Key", { exact: true }).fill("test-secret");
       await fits();
       await hit("保存设置");
       await p.locator(".ai-settings").waitFor({ state: "hidden" });

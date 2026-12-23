@@ -594,9 +594,8 @@ export function Assistant({
                   {[...new Set([form[2], speechModel, ...models.filter(isASR)])]
                     .filter(Boolean)
                     .map((id) => (
-                      <option key={id} value={id}>
-                        {id}
-                        {id === speechModel ? "（推荐）" : ""}
+                      <option key={id} value={id} title={id}>
+                        {id === speechModel ? "SenseVoiceSmall（推荐）" : id}
                       </option>
                     ))}
                 </select>

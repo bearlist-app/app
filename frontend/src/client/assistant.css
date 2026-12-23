@@ -218,3 +218,15 @@
     grid-template-columns: 70px minmax(0, 1fr);
   }
 }
+
+.bear-ai .ai-settings select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 360px) {
+  .bear-ai .ai-dialog .ai-settings label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}

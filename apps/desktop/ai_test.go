@@ -150,4 +150,10 @@ func TestAssistantScenes(t *testing.T) {
 			t.Fatal("scene overwritten", mode)
 		}
 	}
+	if err := a.SaveScene("tasks", "", "", "", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := a.readScene("tasks"); err != nil || c != (aiSettings{}) {
+		t.Fatal("cleared scene reused credentials", err)
+	}
 }

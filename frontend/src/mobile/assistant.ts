@@ -93,7 +93,7 @@ function mobileService(scene: string) {
         key = saved.key;
       }
       if (!base) {
-        profiles.delete(scene);
+        profiles.set(scene, { base: "", chat: "", audio: "", key: "" });
         return;
       }
       await verifyAssistant();
