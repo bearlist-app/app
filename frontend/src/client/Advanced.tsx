@@ -10,7 +10,7 @@ import {
   Check,
   FileDown,
 } from "lucide-react";
-import { make, type Item, uid } from "./model";
+import { dateKey, make, type Item, uid } from "./model";
 import { get, save, edit } from "./store";
 import { download } from "./Integrations";
 import { tags, isTeam } from "./rules";
@@ -201,7 +201,7 @@ export function Extras({ r, open }: { r: Item; open: (id: string) => void }) {
                 const child = make("task", field.value.trim(), {
                   parent: r.id,
                   list: r.list,
-                  date: r.date,
+                  date: r.date || dateKey(),
                 });
                 save([child, ...get().items]);
                 if (r.demo) patch({ demo: false });

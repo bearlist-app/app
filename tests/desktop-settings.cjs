@@ -127,6 +127,18 @@ async function main() {
     await p.waitForFunction(() => window.sent?.prefs.size === 15);
     assert.equal(await task.getAttribute("aria-checked"), "true");
     await shot("widgets");
+    await p.evaluate(() =>
+      window.emit(
+        "widget-action",
+        "task",
+        JSON.stringify({ kind: "add", page: "inbox", title: "收集箱任务" }),
+      ),
+    );
+    await p.waitForFunction(() =>
+      window.sent.rows.some(
+        (row) => row.title === "收集箱任务" && row.date === window.sent.today,
+      ),
+    );
     p.once("dialog", (d) => d.accept());
     await p.getByText("恢复默认布局").click();
     await p.waitForFunction(() => window.sent.layout > 0);
