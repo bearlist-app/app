@@ -141,7 +141,7 @@ func (a *App) reminders(ctx context.Context) {
 			}
 			runtime.WindowUnminimise(ctx)
 			runtime.WindowShow(ctx)
-			_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Title: "小熊清单 · 任务提醒", Message: text, Type: runtime.InfoDialog})
+			_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Title: "小熊日程 · 任务提醒", Message: text, Type: runtime.InfoDialog})
 		}
 	}
 }

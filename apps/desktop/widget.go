@@ -22,7 +22,7 @@ import (
 // The widget runs its own native event loop. Only the parent owns the task store,
 // credentials, reminder loop and cloud connection. Pipes die with the parent.
 const widgetMinWidth = 280
-const widgetTitle = "小熊清单 · 桌面小组件"
+const widgetTitle = "小熊日程 · 桌面小组件"
 const widgetPrefix = "bear-widget:"
 
 // An ordinary command-line launch must never start an orphan widget.

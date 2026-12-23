@@ -331,7 +331,7 @@ function App() {
       <nav>
         <div className="brand">
           <img src="/bear-192.png" alt="" />
-          小熊清单
+          小熊日程
         </div>
         <div className="search">
           <Search size={16} />

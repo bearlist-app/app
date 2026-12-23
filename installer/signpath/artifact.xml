@@ -4,10 +4,10 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <msi-file path="BearList-${version}-windows-amd64.msi" subject="小熊清单" author="BearList">
-      <pe-file-set product-name="小熊清单" company-name="BearList"
-               product-version="${version}" file-version="${version}" original-filename="小熊清单.exe">
-        <include path="**/小熊清单.exe" min-matches="1" max-matches="1" />
+    <msi-file path="BearList-${version}-windows-amd64.msi" subject="小熊日程" author="BearList">
+      <pe-file-set product-name="小熊日程" company-name="BearList"
+               product-version="${version}" file-version="${version}" original-filename="小熊日程.exe">
+        <include path="**/小熊日程.exe" min-matches="1" max-matches="1" />
         <for-each>
           <authenticode-sign />
         </for-each>

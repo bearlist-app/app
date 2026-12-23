@@ -27,7 +27,7 @@ type loginSession struct {
 	current atomic.Pointer[signedIn]
 }
 
-var errLogin = errors.New("请先登录小熊清单")
+var errLogin = errors.New("请先登录小熊日程")
 
 func (a *App) allowed() bool { return a.auth == nil || a.auth.current.Load() != nil }
 func (a *App) profileDir() string {

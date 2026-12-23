@@ -20,7 +20,7 @@ case "$os" in
     cat > "$stage/usr/share/applications/bearlist.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=BearList
-Name[zh_CN]=小熊清单
+Name[zh_CN]=小熊日程
 Type=Application
 Exec=/usr/bin/bearlist
 Icon=bearlist
@@ -48,7 +48,7 @@ CONTROL
     ;;
   darwin)
     out="build/BearList-$version-macos-$arch.pkg"
-    app="$src/小熊清单.app"
+    app="$src/小熊日程.app"
     icon=$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")
     test -s "$app/Contents/Resources/$icon"
     codesign --verify --strict "$app"

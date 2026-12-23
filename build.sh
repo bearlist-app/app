@@ -23,7 +23,7 @@ if [[ $os == linux ]]; then
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$out/bearlist" ./apps/desktop
   cp apps/desktop/resources/icon.png "$out/bearlist.png"
 else
-  app="$out/小熊清单.app/Contents"
+  app="$out/小熊日程.app/Contents"
   mkdir -p "$app/MacOS" "$app/Resources"
   go build -trimpath -tags "$tags" -ldflags "$flags" -o "$app/MacOS/BearList" ./apps/desktop
   cp apps/desktop/resources/Info.plist "$app/"
@@ -35,6 +35,6 @@ else
   done
   iconutil -c icns "$icons" -o "$app/Resources/BearList.icns"
   plutil -lint "$app/Info.plist"
-  codesign --force --sign - "$out/小熊清单.app"
-  codesign --verify --strict "$out/小熊清单.app"
+  codesign --force --sign - "$out/小熊日程.app"
+  codesign --verify --strict "$out/小熊日程.app"
 fi

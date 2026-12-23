@@ -12,9 +12,12 @@ import (
 	wails "github.com/wailsapp/wails/v2/pkg/runtime"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -55,9 +58,13 @@ func (a *App) CheckUpdate() (string, error) {
 }
 
 func (u *updater) check(base, dir string, pk ed25519.PublicKey) (string, error) {
+	return u.checkWithTransport(base, dir, pk, nil)
+}
+
+func (u *updater) checkWithTransport(base, dir string, pk ed25519.PublicKey, transport http.RoundTripper) (string, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	client := http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{Transport: transport, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(base + target + ".json")
 	if err != nil {
 		return "", errors.New("无法连接更新服务")
@@ -82,13 +89,35 @@ func (u *updater) check(base, dir string, pk ed25519.PublicKey) (string, error) 
 	}
 	path := filepath.Join(dir, m.Filename())
 	if hash, e := release.Hash(path); e != nil || hash != m.SHA256 {
-		client.Timeout = 10 * time.Minute
-		if err = download(&client, base+m.Filename(), dir, m); err != nil {
-			return "", err
+		// The optional header is a transport hint only. Both routes must match the signed hash.
+		link := resp.Header.Get("X-BearList-Update-URL")
+		client.Timeout = 2 * time.Minute
+		if !validMirror(base, link, m.Filename()) || download(&client, link, dir, m) != nil {
+			client.Timeout = 10 * time.Minute
+			if err = download(&client, base+m.Filename(), dir, m); err != nil {
+				return "", err
+			}
 		}
 	}
 	u.ready = m
 	return m.Version, nil
+}
+
+var mirrorDomain = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func validMirror(base, link, filename string) bool {
+	if !strings.HasPrefix(base, "https://") || link == "" || len(link) > 2048 ||
+		link == base+filename || strings.ContainsAny(link, "?#\\") {
+		return false
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.User != nil || len(u.Host) > 253 ||
+		!mirrorDomain.MatchString(u.Host) || strings.HasSuffix(u.Host, ".localhost") ||
+		strings.HasSuffix(u.Host, ".internal") || strings.HasSuffix(u.Host, ".local") {
+		return false
+	}
+	return u.RawPath == "" && path.Clean(u.Path) == u.Path && !strings.Contains(u.Path, "\\") &&
+		strings.HasSuffix(u.Path, "/"+filename)
 }
 
 func download(client *http.Client, url, dir string, m release.Manifest) error {

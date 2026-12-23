@@ -152,7 +152,7 @@ export async function requestAccount(
   op: string,
   data: object = {},
 ) {
-  if (!storage?.AccountRequest) throw Error("请升级小熊清单客户端");
+  if (!storage?.AccountRequest) throw Error("请升级小熊日程客户端");
   const reply = JSON.parse(
     await storage.AccountRequest(server, op, JSON.stringify(data)),
   );

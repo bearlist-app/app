@@ -86,7 +86,7 @@ static gboolean presentDesktopWidget(gpointer unused) {
  for(GList *it=windows;it;it=it->next) {
    GtkWindow *w=GTK_WINDOW(it->data);
    const gchar *title=gtk_window_get_title(w);
-   if (!title || !g_str_has_prefix(title,"小熊清单 · 桌面小组件")) continue;
+   if (!title || !g_str_has_prefix(title,"小熊日程 · 桌面小组件")) continue;
    if (useLayerShell) {
      gtk_widget_show(GTK_WIDGET(w));
      break;

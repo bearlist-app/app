@@ -121,7 +121,7 @@ func (a *App) CalendarData() (string, error) {
 	return string(b), nil
 }
 func push(client *http.Client, endpoint, token, content string) error {
-	b, _ := json.Marshal(map[string]string{"title": "小熊清单 · 到期提醒", "content": content, "token": token, "channel": "wechat", "template": "txt"})
+	b, _ := json.Marshal(map[string]string{"title": "小熊日程 · 到期提醒", "content": content, "token": token, "channel": "wechat", "template": "txt"})
 	res, e := client.Post(endpoint, "application/json", bytes.NewReader(b))
 	if e != nil {
 		return errors.New("无法连接微信推送服务")

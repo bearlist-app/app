@@ -5,13 +5,13 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>在您主动录制语音待办时使用麦克风。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>用于扫描小熊清单电脑登录二维码，确认后才会授权登录。</string>
+	<string>用于扫描小熊日程电脑登录二维码，确认后才会授权登录。</string>
 	<key>BearServer</key>
 	<string>__BEAR_ORIGIN__</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>小熊清单</string>
+	<string>小熊日程</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
