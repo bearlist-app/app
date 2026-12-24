@@ -47,6 +47,9 @@ func (a *App) AccountRequest(server, op, body string) (string, error) {
 	default:
 		return "", errors.New("未知账号操作")
 	}
+	return postAccount(c, server, op, body)
+}
+func postAccount(c config, server, op, body string) (string, error) {
 	req, e := http.NewRequest("POST", server+"/"+op, strings.NewReader(body))
 	if e != nil {
 		return "", e

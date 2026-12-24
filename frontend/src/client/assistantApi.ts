@@ -3,6 +3,16 @@ import { dateKey, day, make, type Item } from "./model";
 import { mobile } from "../mobile/mobile";
 import { mobileAI } from "../mobile/assistant";
 type Bridge = {
+  SyncedScene?(mode: string): Promise<string[]>;
+  SaveSyncedScene?(
+    mode: string,
+    base: string,
+    chat: string,
+    audio: string,
+    key: string,
+    reuse: boolean,
+    expected: string,
+  ): Promise<void>;
   SceneSettings?(mode: string): Promise<string[]>;
   SceneModels?(mode: string, base: string, key: string): Promise<string[]>;
   SaveScene?(
@@ -32,7 +42,10 @@ export function sceneAI(mode: string) {
   if (mobile) return mobileAI(mode);
   if (!desktop) return undefined;
   return {
-    AISettings: () => desktop.SceneSettings?.(mode) ?? desktop.AISettings(),
+    AISettings: () =>
+      desktop.SyncedScene?.(mode) ??
+      desktop.SceneSettings?.(mode) ??
+      desktop.AISettings(),
     AIModels: (url: string, key: string) =>
       desktop.SceneModels?.(mode, url, key) ?? desktop.AIModels(url, key),
     AskAI: (url: string, action: string, text: string) =>
@@ -43,7 +56,9 @@ export function sceneAI(mode: string) {
       audio: string,
       key: string,
       reuse = false,
+      expected = "",
     ) =>
+      desktop.SaveSyncedScene?.(mode, url, chat, audio, key, reuse, expected) ??
       desktop.SaveScene?.(mode, url, chat, audio, key, reuse) ??
       (reuse
         ? desktop.SetAIModel(url, chat)

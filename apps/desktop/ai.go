@@ -15,8 +15,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"bearlist/internal/syncdb"
 )
 
 type aiSettings struct {
@@ -38,15 +36,9 @@ func sceneFile(mode string) string {
 	}
 	return ""
 }
-func (a *App) readScene(mode string) (aiSettings, error) {
-	if !a.allowed() || sceneFile(mode) == "" {
-		return aiSettings{}, errLogin
-	}
+func readLocalScene(dir, mode string) (aiSettings, error) {
 	var settings aiSettings
-	data, err := os.ReadFile(filepath.Join(a.profileDir(), sceneFile(mode)))
-	if os.IsNotExist(err) && mode != "plan" {
-		return a.readAI()
-	}
+	data, err := os.ReadFile(filepath.Join(dir, sceneFile(mode)))
 	if err != nil {
 		return settings, err
 	}
@@ -54,6 +46,7 @@ func (a *App) readScene(mode string) (aiSettings, error) {
 	if err != nil {
 		return settings, err
 	}
+	defer clear(plain)
 	err = json.Unmarshal(plain, &settings)
 	return settings, err
 }
@@ -79,63 +72,23 @@ func (a *App) SetAI(base, chat, audio, key string) error {
 	return a.SaveScene("plan", base, chat, audio, key, false)
 }
 func (a *App) SaveScene(mode, base, chat, audio, key string, reuse bool) error {
-	if sceneFile(mode) == "" {
-		return errors.New("不支持的场景")
-	}
-	if reuse {
-		c, err := a.readScene(mode)
-		if err != nil || c.URL != base || c.Key == "" || key != "" {
-			return errors.New("请重新填写 API Key")
-		}
-		key = c.Key
-	}
-	if !a.allowed() {
-		return errLogin
-	}
-	path := filepath.Join(a.profileDir(), sceneFile(mode))
-	if base == "" {
-		// A missing scene inherits legacy preferences. An explicit clear must not.
-		if mode != "plan" {
-			return writeAISettings(path, aiSettings{})
-		}
-		err := os.Remove(path)
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	if err := a.requireFeature("assistant"); err != nil {
-		return err
-	}
-	base = strings.TrimRight(strings.TrimSpace(base), "/")
-	if !validAIBase(base) {
-		return errors.New("请使用 HTTPS 接口根地址，不能包含凭据、查询或片段。仅本机回环地址允许 HTTP")
-	}
-	c := aiSettings{base, strings.TrimSpace(chat), strings.TrimSpace(audio), strings.TrimSpace(key)}
-	if c.Chat == "" && c.Audio == "" {
-		return errors.New("请至少填写一种模型名称")
-	}
-	return writeAISettings(path, c)
-}
-func writeAISettings(path string, c aiSettings) error {
-	b, err := json.Marshal(c)
+	s := a.aiSession()
+	v, err := a.aiRequest(s, mode, "version", 0, nil)
 	if err != nil {
 		return err
 	}
-	b, err = protect(b, true)
-	if err != nil {
-		return err
-	}
-	return syncdb.Write(path, b)
+	revision := *v.Revision
+	return a.saveAI(s, mode, aiSettings{base, chat, audio, key}, reuse, revision)
 }
 
 // Only a matching saved endpoint can reuse a credential. Never return it to the WebView.
 func (a *App) SetAIModel(base, model string) error {
-	c, err := a.readAI()
+	s := a.aiSession()
+	c, err := a.resolveAI(s, "plan")
 	if err != nil || c.URL != base || c.Key == "" || strings.TrimSpace(model) == "" {
 		return errors.New("请重新填写 API Key")
 	}
-	return a.SetAI(base, model, c.Audio, c.Key)
+	return a.saveAI(s, "plan", aiSettings{base, model, c.Audio, c.Key}, false, c.revision)
 }
 
 func (a *App) AIModels(base, key string) ([]string, error) {

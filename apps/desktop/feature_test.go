@@ -1,20 +1,59 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 )
 
 func featureApp(t *testing.T, allowed bool) *App {
 	t.Helper()
+	var mu sync.Mutex
+	vault := map[string]aiEnvelope{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/member/access" || r.Method != "POST" {
+		if (r.URL.Path != "/member/access" && r.URL.Path != "/member/ai-config") || r.Method != "POST" {
 			t.Error(r.URL.Path)
 		}
 		if u, p, ok := r.BasicAuth(); !ok || u != "user" || p != "token" {
 			t.Error("missing account credentials")
+		}
+		if r.URL.Path == "/member/ai-config" {
+			mu.Lock()
+			defer mu.Unlock()
+			var q struct {
+				Action, Scene string
+				Revision      uint32
+				Ciphertext    []byte
+			}
+			if json.NewDecoder(r.Body).Decode(&q) != nil {
+				t.Error("bad vault request")
+				return
+			}
+			if !allowed && q.Action != "clear" && q.Action != "version" {
+				fmt.Fprint(w, `{"error":"VIP"}`)
+				return
+			}
+			entry := vault[q.Scene]
+			if entry.Revision == nil {
+				entry.Revision = new(uint32)
+			}
+			if q.Action != "read" && q.Action != "version" && q.Revision != *entry.Revision {
+				fmt.Fprint(w, `{"error":"conflict"}`)
+				return
+			}
+			if q.Action == "write" || q.Action == "clear" {
+				*entry.Revision++
+				entry.Ciphertext = q.Ciphertext
+				vault[q.Scene] = entry
+			}
+			if q.Action == "read" || q.Action == "prepare" {
+				entry.Key = make([]byte, 32)
+			}
+			json.NewEncoder(w).Encode(entry)
+			return
 		}
 		fmt.Fprintf(w, `{"allowed":{"assistant":%t,"integrations":%t}}`, allowed, allowed)
 	}))
