@@ -1,4 +1,4 @@
-import { clearAssistant } from "./assistant";
+import { clearAssistant } from "./aiConfig";
 import { merge, type Item } from "../client/model";
 
 export const mobile = location.pathname === "/app" && !(window as any).go;
@@ -192,6 +192,7 @@ export const phoneStore = {
       localStorage.removeItem("bear-offline");
       return false;
     }
+    clearAssistant();
     account = "account:" + user;
     authorization = auth;
     return true;
@@ -283,6 +284,7 @@ export const phoneStore = {
         JSON.stringify({ user, verifier, expiry: Date.now() + 7 * 86400000 }),
       );
     }
+    clearAssistant();
     account = "account:" + user;
     authorization = auth;
   },

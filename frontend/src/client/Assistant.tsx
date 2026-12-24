@@ -17,7 +17,6 @@ import { isTeam, parseQuick, repeatNames } from "./rules";
 import { get, save } from "./store";
 import "./assistant.css";
 
-import { mobile } from "../mobile/mobile";
 import {
   sceneAI,
   limit,
@@ -265,6 +264,7 @@ export function Assistant({
   const setupDone = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState(false);
+  const [loadingConfig, setLoadingConfig] = useState(true);
   const [config, setConfig] = useState(["", "", ""]);
   const [form, setForm] = useState(["", "", "", ""]);
   const [providerURL, setProviderURL] = useState("");
@@ -279,7 +279,8 @@ export function Assistant({
   const [models, setModels] = useState<string[]>([]);
   const [modelStatus, setModelStatus] = useState("");
   const query = useRef(0);
-  const reuseKey = !!provider && provider.url === base && !form[3].trim();
+  const localConfig = config[4] === "local" && !!base;
+  const reuseKey = !!base && form[0].trim() === base && !form[3].trim();
   const textLabel =
     mode === "plan" ? "对话模型" : mode === "tasks" ? "提取模型" : "总结模型";
   function selectProvider(url: string, values = config) {
@@ -311,6 +312,14 @@ export function Assistant({
     const usable = voice ? !!values[2] && (!p || p === speech) : !!values[1];
     selectProvider(usable ? (p?.url ?? "") : recommended.url, values);
     setSettings(true);
+  }
+  function reloadSettings() {
+    if (!ai || busy || loadingConfig) return;
+    void run("读取中", async () => {
+      const values = await ai.AISettings();
+      setConfig(values);
+      openSettings(values);
+    });
   }
   function dismiss() {
     if (busy) return;
@@ -356,6 +365,7 @@ export function Assistant({
       return;
     }
     setConfig(["", "", ""]);
+    setLoadingConfig(!!ai);
     ai?.AISettings()
       .then((values) => {
         if (!active) return;
@@ -367,6 +377,9 @@ export function Assistant({
       })
       .catch((e) => {
         if (active) report(String(e));
+      })
+      .finally(() => {
+        if (active) setLoadingConfig(false);
       });
     return () => {
       active = false;
@@ -386,6 +399,11 @@ export function Assistant({
   }
   function configure(clear = false) {
     if (!ai) return;
+    if (
+      clear &&
+      !window.confirm("清除此场景的模型配置和 API Key？其他设备也将同步清除。")
+    )
+      return;
     const [url, chat, audio, key] = form.map((v) => v.trim());
     if (!clear && provider && !key && !reuseKey) {
       report("请填写 " + provider.name + " 的 API Key");
@@ -405,8 +423,8 @@ export function Assistant({
       return;
     }
     void run("保存中", async () => {
-      if (clear) await ai.SetAI("", "", "", "");
-      else await ai.SetAI(url, chat, audio, key, reuseKey);
+      if (clear) await ai.SetAI("", "", "", "", false, config[3]);
+      else await ai.SetAI(url, chat, audio, key, reuseKey, config[3]);
       setConfig(await ai.AISettings());
       setForm(["", "", "", ""]);
       setSettings(false);
@@ -499,11 +517,11 @@ export function Assistant({
         ))}
         <span className="grow" />
         <button
-          disabled={!!busy}
+          disabled={!!busy || loadingConfig}
           className="ai-config"
           aria-expanded={settings}
           aria-haspopup="dialog"
-          onClick={() => openSettings()}
+          onClick={reloadSettings}
         >
           <Settings2 />
           模型设置
@@ -633,7 +651,10 @@ export function Assistant({
                   : "填写所选服务商的 API Key。"
                 : "请填写兼容 Chat Completions 的接口" +
                   (voice ? "，并确保支持 Audio Transcriptions。" : "。")}
-              {mobile ? "密钥仅保留在本次会话中。" : "密钥加密保存在本机。"}
+              {localConfig
+                ? "检测到本机旧配置。点击「保存并同步」后，配置和 API Key 才会加密上传。"
+                : "配置和 API Key 加密保存在云端，同一账号的其他设备会自动读取。"}
+              Cloud 托管密钥，可解密配置。
               {base && !reuseKey && "保存将替换此场景的配置。"}
             </p>
             {["服务地址", textLabel, "转写模型", "API Key"].map((label, i) =>
@@ -652,7 +673,7 @@ export function Assistant({
                         "语音转文字",
                         reuseKey
                           ? "已保存，留空沿用原密钥"
-                          : "仅在当前设备使用",
+                          : "输入服务商的 API Key",
                       ][i]
                     }
                     onChange={(e) => {
@@ -709,11 +730,12 @@ export function Assistant({
                   !ai ||
                   (!!provider &&
                     !form[3].trim() &&
-                    (!reuseKey || (chat === form[1] && audio === form[2])))
+                    (!reuseKey ||
+                      (!localConfig && chat === form[1] && audio === form[2])))
                 }
                 onClick={() => configure()}
               >
-                保存设置
+                {localConfig ? "保存并同步" : "保存设置"}
               </button>
               {base && (
                 <button
@@ -729,7 +751,11 @@ export function Assistant({
         </dialog>
       )}
       {voice && !audio && (
-        <button className="ai-guide" onClick={() => openSettings()}>
+        <button
+          className="ai-guide"
+          disabled={loadingConfig}
+          onClick={reloadSettings}
+        >
           <Mic size={17} />
           配置语音转写和{mode === "tasks" ? "待办提取" : "录音总结"}
           <span className="grow" />
