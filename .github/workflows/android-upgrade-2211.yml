@@ -1,0 +1,49 @@
+name: Android upgrade to 2.2.11
+on:
+  push:
+    branches: [codex/test/upgrade-2211]
+    paths: ['.github/workflows/android-upgrade-2211.yml']
+permissions: {}
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch and verify public signed APKs
+        run: |
+          set -eu
+          get() {
+            curl --proto '=https' --retry 3 -fLsS --max-time 90 -o "$1.apk" "https://bearlist.tencent.enas.ltd/downloads/$2?platform=android"
+            echo "$3  $1.apk" | sha256sum -c -
+          }
+          get 8 3493918db5031990731fcb94b422864019cde35a8f1ce61a 7f35a28baea7b7eef2eac5bc9031d7e2d583a024a96cc2c215bd31bf168531de
+          get 9 c6c831aebb0bba77404cce64c587145c7740a6c4f6d7b186 6a7976c9e80615ff678c85010b1136e8d62a50dca5d78264e064d21e0abfd6ac
+          get 11 96ad24fe26047147337a2fd31fe3b6356b126dafa5d62136 ad383889cba12bb6bf380344ca767b9a5f58108a2c7d2b14ba7adef3d3231c7c
+      - name: Android 15 emulator and in-place upgrades
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sudo chown "$USER" /dev/kvm
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "emulator" "$image" >/dev/null
+          echo no | avdmanager create avd -n qa -k "$image"
+          emulator -avd qa -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          id=ltd.enas.bearlist
+          marker=/sdcard/Android/data/$id/files/upgrade.txt
+          identity() { adb shell dumpsys package "$id" | grep -E 'userId=|firstInstallTime=|appId='; }
+          for n in 8 9; do
+            adb install "$n.apk"
+            identity >before
+            adb shell mkdir -p "$(dirname "$marker")"
+            adb shell "echo check-$n > $marker"
+            adb install -r 11.apk
+            identity >after
+            diff before after
+            adb shell cat "$marker" | grep "check-$n"
+            adb shell dumpsys package "$id" | grep 'versionName=2.2.11'
+            echo "PASS Android 2.2.$n -> 2.2.11"
+            adb uninstall "$id"
+          done
