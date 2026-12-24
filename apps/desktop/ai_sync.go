@@ -127,7 +127,11 @@ func (a *App) SyncedScene(mode string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{c.URL, c.Chat, c.Audio, strconv.FormatUint(uint64(c.revision), 10), c.source}, nil
+	keyState := "empty"
+	if c.Key != "" {
+		keyState = "saved"
+	}
+	return []string{c.URL, c.Chat, c.Audio, strconv.FormatUint(uint64(c.revision), 10), c.source, keyState}, nil
 }
 func (a *App) SaveSyncedScene(mode, base, chat, audio, key string, reuse bool, expected string) error {
 	n, err := strconv.ParseUint(expected, 10, 32)

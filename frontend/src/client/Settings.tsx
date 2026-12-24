@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Cloud,
+  Smartphone,
+  LogOut,
   CloudCheck,
   PanelsTopLeft,
   Database,
@@ -19,6 +21,13 @@ import { WidgetSettings } from "./WidgetSettings";
 import type { WidgetControls } from "./Widget";
 import { api, get, save, sync, logout, schedule, importLocal } from "./store";
 
+// The Android shell appends the signed package version. Cloud builds of
+// the PWA ship independently, so identify the loaded bundle there.
+const androidVersion = /\bBearListAndroid\/(\d+\.\d+\.\d+)\b/.exec(
+  navigator.userAgent,
+)?.[1];
+const webBuild = /\/index-([\w-]+)\.js$/.exec(import.meta.url)?.[1];
+
 const tabs = [
   ["账号与同步", Cloud],
   ["桌面小组件", PanelsTopLeft],
@@ -33,34 +42,26 @@ function Account() {
   if (!state.user) return <p>当前使用本机数据。</p>;
   return (
     <>
-      <SettingsExtension account={mobile ? undefined : state.user} />
-      {!mobile && <h3>数据同步</h3>}
+      <SettingsExtension account={state.user} />
+      <h3>数据同步</h3>
       <section className={mobile ? "accountBox" : "prefGroup"}>
-        {mobile && (
-          <div className="accountName">
-            <b>{state.user}</b>
-            <button
-              disabled={state.busy}
-              onClick={() => void logout().catch((e) => fail(String(e)))}
-            >
-              退出登录
-            </button>
-          </div>
-        )}
         <label className="prefLine">
           <span>
-            同步方式
+            {mobile && <Clock size={18} />}同步方式
             <small>
-              {state.interval === 0
-                ? state.manualOnly
-                  ? "已在安装时选择仅手动同步和检查更新。"
-                  : "仅在点击立即同步时传输个人清单。"
-                : state.interval === -1
-                  ? "登录、编辑、重连、返回窗口及每分钟自动同步。"
-                  : "登录时同步一次，随后按所选间隔同步。"}
-              {mobile &&
-                state.interval !== 0 &&
-                "手机切到后台后定时器可能暂停。"}
+              {mobile
+                ? state.interval === 0
+                  ? "仅在点击「立即同步」时同步清单。"
+                  : state.interval === -1
+                    ? "编辑后自动同步，回到前台时同步最新清单。"
+                    : "登录时同步一次，后台运行时可能暂停。"
+                : state.interval === 0
+                  ? state.manualOnly
+                    ? "已在安装时选择仅手动同步和检查更新。"
+                    : "点击「立即同步」时同步清单和小组件开关。"
+                  : state.interval === -1
+                    ? "登录、编辑、重连、返回窗口及每分钟自动同步。"
+                    : "登录时同步一次，随后按所选间隔同步。"}
             </small>
           </span>
           <select
@@ -159,7 +160,9 @@ function LocalData() {
       )}
       {mobile ? (
         <p>
-          清单保存在此浏览器中。清除网站数据前请先同步。可从浏览器菜单选择「添加到主屏幕」。
+          {androidVersion
+            ? "卸载应用或清除本机数据前，请先同步清单。"
+            : "清除浏览器数据前，请先同步清单。可从浏览器菜单添加到主屏幕。"}
         </p>
       ) : (
         <div className="prefGroup">
@@ -244,18 +247,50 @@ export function Settings({ widgets }: { widgets: WidgetControls }) {
     if (body.current) body.current.scrollTop = 0;
   }, [tab]);
   const state = get();
+  const [logoutError, setLogoutError] = useState("");
   if (mobile)
     return (
-      <>
-        <h2>设置</h2>
-        <h3>
-          <Cloud />
-          账号与同步
-        </h3>
+      <div className="phonePrefContent">
         <Account />
-        <h3>本机数据</h3>
-        <LocalData />
-      </>
+        <h3>应用信息</h3>
+        <section className="phoneAppInfo">
+          <div className="prefLine mobileVersion">
+            <span>
+              <Smartphone size={18} />
+              当前版本
+            </span>
+            <b>
+              {androidVersion
+                ? "Android · " + androidVersion
+                : "网页版 · " + (webBuild || "开发构建")}
+            </b>
+          </div>
+          <div className="phoneStorage">
+            <span>
+              <HardDrive size={18} />
+              本机数据
+            </span>
+            <LocalData />
+          </div>
+        </section>
+        {state.user && (
+          <button
+            className="phoneLogout"
+            disabled={state.busy}
+            onClick={() =>
+              void logout().catch((e) => setLogoutError(String(e)))
+            }
+          >
+            <LogOut size={17} />
+            退出登录
+          </button>
+        )}
+        {logoutError && (
+          <p role="alert" className="danger">
+            {logoutError}
+          </p>
+        )}
+      </div>
     );
   return (
     <>

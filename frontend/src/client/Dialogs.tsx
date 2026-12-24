@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { mobile } from "../mobile/mobile";
+import { Check, ChevronLeft, X } from "lucide-react";
 import { colors, change, make, remove, type Item } from "./model";
 import { get, save } from "./store";
 export function ListForm({
@@ -112,14 +113,34 @@ export function Dialog({
       }}
     >
       <section
-        className={settings ? "dialog settingsDialog" : "dialog"}
+        className={
+          settings
+            ? mobile
+              ? "dialog phoneSettings"
+              : "dialog settingsDialog"
+            : "dialog"
+        }
         role="dialog"
         aria-label={settings ? "设置" : undefined}
         aria-modal="true"
       >
-        <button className="icon close" title="关闭" onClick={close}>
-          <X />
-        </button>
+        {settings && mobile ? (
+          <div className="phonePrefBar">
+            <button
+              className="icon"
+              title="关闭"
+              aria-label="返回"
+              onClick={close}
+            >
+              <ChevronLeft size={24} />
+            </button>
+            <h2>设置</h2>
+          </div>
+        ) : (
+          <button className="icon close" title="关闭" onClick={close}>
+            <X />
+          </button>
+        )}
         {children}
       </section>
     </div>

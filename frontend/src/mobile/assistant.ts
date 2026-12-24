@@ -77,7 +77,14 @@ function mobileService(scene: string) {
   return {
     async AISettings() {
       const { profile: saved, revision } = await loadProfile(scene);
-      return [saved.base, saved.chat, saved.audio, String(revision), "cloud"];
+      return [
+        saved.base,
+        saved.chat,
+        saved.audio,
+        String(revision),
+        "cloud",
+        saved.key ? "saved" : "empty",
+      ];
     },
     async SetAI(
       base: string,
@@ -90,8 +97,7 @@ function mobileService(scene: string) {
       const id = currentAIAccount();
       if (reuse) {
         const saved = (await loadProfile(scene, id)).profile;
-        if (base !== saved.base || key)
-          throw Error("请重新填写 API Key");
+        if (base !== saved.base || key) throw Error("请重新填写 API Key");
         key = saved.key;
       }
       if (base && !chat && !audio) throw Error("请填写对话模型或转写模型");

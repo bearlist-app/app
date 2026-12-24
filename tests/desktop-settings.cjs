@@ -41,6 +41,14 @@ async function main() {
   }
   try {
     const p = await page(1707, 1044, 1.5);
+    // Simulate another PC writing to the same account between syncs.
+    const remote = {};
+    await p.exposeFunction("widgetCloud", ({seed,changes})=>{
+      if (!Object.keys(remote).length)
+        for(const k of seed)remote[k]=true;
+      Object.assign(remote,changes);
+      return JSON.stringify({widgets:remote});
+    });
     await p.addInitScript(() => {
       const handlers = {};
       window.runtime = {
@@ -77,14 +85,18 @@ async function main() {
             Sync: async (raw) => raw,
             ShowWidget: async (k) => {
               window.shown = k;
+              (window.running ??= {})[k] = true;
             },
             CloseWidget: async (k) => {
               window.closedKind = k;
+              (window.running ??= {})[k] = false;
             },
             UpdateWidget: async (k, data) => {
               window.sent = JSON.parse(data);
             },
-            AccountRequest: async (_, op) =>
+            AccountRequest: async (_, op, body) => op==="member/widgets"
+              ? window.widgetCloud(JSON.parse(body))
+              :
               JSON.stringify(
                 op.startsWith("member/")
                   ? {
@@ -220,7 +232,7 @@ async function main() {
       p.locator('.prefSidebar [title="' + name + '"]').click();
     async function shot(name, loc = dialog) {
       if (shots)
-        await loc.screenshot({ path: path.join(shots, name + ".png") });
+        await loc.screenshot({ path: path.join(shots, name + ".png"), timeout:30000, animations:"disabled" });
     }
     const sync = p.locator('[aria-label="同步方式"]');
     await p.locator(".syncOK").waitFor();
@@ -311,6 +323,37 @@ async function main() {
     await p.evaluate(() => window.emit("tray-widget", "task"));
     await p.waitForFunction(() => window.closedKind === "task");
     await p.locator('[aria-label="任务小组件"][aria-checked=false]').waitFor();
+    // A manual-mode change survives shutdown. Trigger a task sync to flush it.
+    await p.evaluate(() => window.emit("tray-widget","habit"));
+    await p.waitForFunction(()=>window.shown==="habit");
+    await p.reload();
+    await p.waitForFunction(()=>window.running?.habit);
+    assert.equal(await p.evaluate(()=>!!window.running.task),false);
+    await p.locator('nav .bottom [title="立即同步"]').click();
+    const saved = () => p.waitForFunction(() => {
+      const key = Object.keys(localStorage).find(k=>k.startsWith("bear-widgets:"));
+      return key && !Object.keys(JSON.parse(localStorage[key]).changes).length;
+    });
+    await saved();
+    assert.deepEqual(remote,{task:false,habit:true});
+    // Other PC has switched calendar on. Logout and an unexpected exit
+    // must not be mistaken for a user changing a switch.
+    remote.calendar=true;
+    await p.evaluate(()=>window.dispatchEvent(new Event("bear-synced")));
+    await p.waitForFunction(()=>window.running?.calendar);
+    await p.evaluate(()=>{
+      window.emit("widget-closed","habit",false,false);
+      window.emit("widget-closed","calendar",true,false);
+    });
+    await p.reload();
+    await p.waitForFunction(()=>window.running?.habit && window.running.calendar);
+    await p.evaluate(()=>window.emit("widget-closed","calendar",false,true));
+    await p.reload();
+    await p.waitForFunction(()=>window.running?.habit);
+    assert.equal(await p.evaluate(()=>!!window.running.calendar),false);
+    await p.evaluate(()=>window.dispatchEvent(new Event("bear-synced")));
+    await saved();
+    assert.deepEqual(remote,{task:false,habit:true,calendar:false});
     const w = await page(280, 530);
     await w.addInitScript(() => {
       Object.defineProperty(navigator, "platform", { value: "Win32" });
