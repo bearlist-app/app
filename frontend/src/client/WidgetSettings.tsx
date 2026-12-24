@@ -90,7 +90,8 @@ export function WidgetSettings({ controls: c }: { controls: WidgetControls }) {
     return (
       <>
         <h2>桌面小组件</h2>
-        <p>小组件只在桌面显示，不会遮挡其他应用窗口。</p>
+        <p>开关随账号同步，位置和尺寸仅保存在本机。</p>
+        {c.syncStatus && <p role="status">{c.syncStatus}</p>}
         <div className="prefHero">
           <div>
             <b>默认布局</b>

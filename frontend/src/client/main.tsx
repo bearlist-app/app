@@ -758,7 +758,7 @@ function App() {
       )}
       {modal && (
         <Dialog
-          settings={modal === "settings" && !mobile}
+          settings={modal === "settings"}
           close={() => show("")}
         >
           {modal.startsWith("invite:") ? (

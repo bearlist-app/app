@@ -501,3 +501,211 @@
   order: 2;
   width: 100%;
 }
+
+/* Phone settings occupy the safe viewport. Wide screens keep a bounded sheet. */
+.phone .dialog.phoneSettings {
+  width: min(100%, 520px);
+  height: min(100%, 820px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--fill);
+  font-size: 15px;
+}
+@media (max-width: 540px), (max-height: 540px) {
+  .phone .dialog.phoneSettings {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+}
+.phonePrefBar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  padding: 4px max(6px, env(safe-area-inset-left));
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.phonePrefBar .icon {
+  height: 44px;
+  width: 44px;
+  color: var(--ink);
+}
+.phoneSettings .phonePrefBar h2 {
+  font-size: 18px;
+  text-align: center;
+  margin: 0;
+}
+.phonePrefContent {
+  padding: 18px max(16px, env(safe-area-inset-right)) 24px
+    max(16px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.phoneSettings .phonePrefContent h3 {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 23px 0 8px 5px;
+}
+.phonePrefContent .membership,
+.phonePrefContent .accountBox,
+.phoneAppInfo,
+.phoneLogout {
+  padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 0;
+}
+.phonePrefContent .membership {
+  padding: 18px 16px;
+  background: linear-gradient(
+    112deg,
+    var(--tint),
+    color-mix(in srgb, var(--surface) 72%, var(--tint))
+  );
+  border-color: color-mix(in srgb, var(--blue) 12%, var(--surface));
+}
+.phonePrefContent .membership header {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 3px 12px;
+}
+.phonePrefContent .membership img {
+  grid-row: 1/3;
+  border-radius: 13px;
+}
+.phonePrefContent .memberName {
+  max-width: 100%;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.phonePrefContent .memberStatus {
+  min-height: 22px;
+}
+.phonePrefContent .membership .upgrade {
+  grid-column: 3;
+  grid-row: 1/3;
+  min-height: 42px;
+}
+.membership .memberIdentity {
+  display: contents;
+}
+.phonePrefContent .membership .memberIdentity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  grid-column: 2;
+}
+.phonePrefContent .membership header button[aria-label] {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--sub);
+}
+.phonePrefContent .membership > small:first-of-type {
+  margin: 2px 0 0 58px;
+}
+.phonePrefContent .accountBox .prefLine + .prefLine {
+  border-top: 1px solid var(--line);
+}
+.phonePrefContent .accountBox {
+  display: block;
+}
+.phonePrefContent .accountBox .prefLine,
+.phonePrefContent .mobileVersion {
+  min-height: 56px;
+  padding: 12px 0;
+  gap: 8px;
+}
+.phonePrefContent .accountBox label.prefLine {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  column-gap: 9px;
+}
+.phonePrefContent .accountBox label.prefLine small {
+  grid-column: 1/-1;
+  margin: 0;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.phonePrefContent .accountBox select {
+  min-height: 40px;
+  background: transparent;
+  color: var(--blue);
+  padding: 0;
+  max-width: 135px;
+  font-size: 14px;
+}
+.phonePrefContent .accountBox button.primary {
+  min-height: 42px;
+  padding: 0 13px;
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.phonePrefContent .accountBox .accountName {
+  padding: 16px 0;
+}
+.phonePrefContent .mobileVersion span,
+.phoneStorage > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+.phonePrefContent label svg,
+.phoneAppInfo svg {
+  color: var(--sub);
+}
+.phonePrefContent .mobileVersion b {
+  color: var(--sub);
+  font-weight: 500;
+  font-size: 14px;
+  text-align: right;
+}
+.phoneStorage {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.phoneSettings .phoneStorage p {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 7px 0 0;
+  line-height: 1.6;
+}
+.phonePrefContent .phoneLogout {
+  width: 100%;
+  min-height: 50px;
+  color: #d14a54;
+  font-weight: 500;
+  margin-top: 24px;
+}
+@media (max-width: 355px) {
+  .phonePrefContent {
+    padding: 12px;
+  }
+  .phonePrefContent .membership,
+  .phonePrefContent .accountBox,
+  .phonePrefContent .phoneAppInfo {
+    padding-inline: 12px;
+  }
+  .phonePrefContent .membership .upgrade {
+    padding-inline: 8px;
+  }
+  .phonePrefContent .membership header {
+    column-gap: 8px;
+  }
+  .phonePrefContent .membership > small:first-of-type {
+    margin-left: 54px;
+  }
+}
