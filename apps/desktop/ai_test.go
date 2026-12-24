@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -97,9 +96,8 @@ func TestAIIntegration(t *testing.T) {
 	if err := app.SetAI(base+"/", "chat", "asr", key); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(app.dir, "assistant.dat"))
-	if err != nil || bytes.Contains(raw, []byte(key)) {
-		t.Fatal("plaintext key", err)
+	if _, err := os.Stat(filepath.Join(app.dir, "assistant.dat")); !os.IsNotExist(err) {
+		t.Fatal("new key persisted on desktop")
 	}
 	public, err := app.AISettings()
 	if err != nil || strings.Join(public, "|") != base+"|chat|asr" {
@@ -155,5 +153,62 @@ func TestAssistantScenes(t *testing.T) {
 	}
 	if c, err := a.readScene("tasks"); err != nil || c != (aiSettings{}) {
 		t.Fatal("cleared scene reused credentials", err)
+	}
+}
+
+func TestAIConfigSyncLegacyAndSecondDevice(t *testing.T) {
+	a := featureApp(t, true)
+	second := &App{dir: t.TempDir(), auth: &loginSession{}}
+	second.auth.current.Store(&signedIn{config: a.aiSession().config, dir: second.dir})
+	original := aiSettings{"https://example.org/v1", "text", "speech", "fake-token-for-test"}
+	raw, _ := json.Marshal(original)
+	data, err := protect(raw, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(a.dir, sceneFile("tasks"))
+	if err = os.WriteFile(old, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := a.SyncedScene("tasks")
+	if err != nil || fields[4] != "local" || fields[3] != "0" || strings.Contains(strings.Join(fields, ","), original.Key) {
+		t.Fatal("unexpected legacy metadata", err)
+	}
+	if v, err := second.SyncedScene("tasks"); err != nil || v[0] != "" {
+		t.Fatal("uploaded before confirmation", err)
+	}
+	if _, err := a.AccountRequest("", "member/ai-config", "{}"); err == nil {
+		t.Fatal("key accessible through generic bridge")
+	}
+	if err = a.SaveSyncedScene("tasks", original.URL, original.Chat, original.Audio, "", true, fields[3]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("legacy copy retained")
+	}
+	if got, err := second.readScene("tasks"); err != nil || got != original {
+		t.Fatal("second device failed", err)
+	}
+	if err = second.SaveSyncedScene("tasks", original.URL, "updated", original.Audio, "", true, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.SaveSyncedScene("tasks", "", "", "", "", false, "1"); err == nil {
+		t.Fatal("stale clear allowed")
+	}
+	if got, err := a.readScene("tasks"); err != nil || got.Chat != "updated" || got.Key != original.Key {
+		t.Fatal("refresh failed", err)
+	}
+	if err = second.SaveSyncedScene("tasks", "", "", "", "", false, "2"); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(old, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := a.readScene("tasks"); err != nil || got.URL != "" {
+		t.Fatal("deleted record resurrected", err)
+	}
+	second.auth.current.Store(nil)
+	if _, err = second.SyncedScene("tasks"); err == nil {
+		t.Fatal("logged-out access")
 	}
 }
