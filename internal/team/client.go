@@ -58,7 +58,7 @@ func Exchange(url, user, password, raw string) (string, error) {
 		if res.StatusCode == 401 {
 			return "", fmt.Errorf("协作账号或密码有误")
 		}
-		if res.StatusCode == 403 {
+		if res.StatusCode == 403 || res.StatusCode == 429 {
 			msg, _ := io.ReadAll(io.LimitReader(res.Body, 240))
 			return "", fmt.Errorf("协作操作失败 · %s", msg)
 		}

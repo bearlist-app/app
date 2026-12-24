@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Monitor, RefreshCw, ScanLine, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { inviteCode } from "./inviteLink";
 import { requestAccount } from "./store";
 import "./pairing.css";
 
@@ -143,7 +144,13 @@ export function readPairLink(raw: string) {
   }
 }
 
-function Camera({ read }: { read: (id: string) => void }) {
+function Camera({
+  read,
+  onInvite,
+}: {
+  read: (id: string) => void;
+  onInvite: (code: string) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, fail] = useState("");
   const [retry, again] = useState(0);
@@ -182,10 +189,14 @@ function Camera({ read }: { read: (id: string) => void }) {
         });
         if (qr) {
           stop();
+          const code = inviteCode(qr.data, location.origin);
+          if (code) {
+            onInvite(code);
+            return;
+          }
           const id = readPairLink(qr.data);
           if (id) read(id);
-          else
-            fail("这不是当前服务的登录二维码，请扫描电脑上小熊日程的登录码。");
+          else fail("请扫描当前服务的登录码或清单邀请码。");
           return;
         }
       }
@@ -254,7 +265,7 @@ function Camera({ read }: { read: (id: string) => void }) {
             playsInline
             aria-label="扫码取景框"
           />
-          <p>将电脑上的小熊日程登录二维码放入取景框</p>
+          <p>扫描清单邀请或电脑登录二维码</p>
         </>
       )}
     </>
@@ -264,9 +275,11 @@ function Camera({ read }: { read: (id: string) => void }) {
 type Device = { user: string; device: string; expires: number };
 export function PhonePairing({
   initial,
+  onInvite,
   close,
 }: {
   initial: string;
+  onInvite: (code: string) => void;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -347,7 +360,7 @@ export function PhonePairing({
         <X />
       </button>
       {!id ? (
-        <Camera read={scan} />
+        <Camera read={scan} onInvite={onInvite} />
       ) : status === "done" ? (
         <>
           <CheckCircle2 className="pairSymbol" />

@@ -45,6 +45,21 @@ public final class MainActivity extends Activity {
         return "https".equals(uri.getScheme()) && Uri.parse(HOME).getAuthority().equals(uri.getAuthority());
     }
 
+    // Accept a code only. Never navigate to an externally supplied server.
+    private String invitation(Intent intent) {
+        Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !"bearlist".equals(uri.getScheme()) || !"join".equals(uri.getAuthority())
+                || !Release.ORIGIN.equals(uri.getQueryParameter("origin"))
+                || uri.getPath() == null || !uri.getPath().matches("/[A-HJ-NP-Z2-9]{8}")) return null;
+        return HOME + "#invite=" + uri.getPath().substring(1);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String target = invitation(intent);
+        if (target != null) browser.loadUrl(target);
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout frame = new FrameLayout(this);
@@ -101,6 +116,17 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if ("https".equals(u.getScheme())) return false;
+                String page = view.getUrl();
+                if (req.isForMainFrame() && req.hasGesture() && page != null && HOME.equals(page)
+                        && "bearlist-share".equals(u.getScheme()) && "invite".equals(u.getAuthority())
+                        && u.getPath() != null && u.getPath().matches("/[A-HJ-NP-Z2-9]{8}")) {
+                    String code = u.getPath().substring(1);
+                    Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, "邀请你加入小熊日程协作清单\n" + Release.ORIGIN
+                                    + "/join#" + code + "\n邀请码 " + code);
+                    startActivity(Intent.createChooser(share, "分享清单邀请"));
+                    return true;
+                }
                 if (req.isForMainFrame() && ("weixin".equals(u.getScheme()) || "alipays".equals(u.getScheme())
                         || "snssdk1128".equals(u.getScheme()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
@@ -133,7 +159,10 @@ public final class MainActivity extends Activity {
                 } catch (IOException e) { return null; }
             }
         });
-        if (state == null || browser.restoreState(state) == null) browser.loadUrl(HOME);
+        if (state == null || browser.restoreState(state) == null) {
+            String target = invitation(getIntent());
+            browser.loadUrl(target == null ? HOME : target);
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
