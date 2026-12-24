@@ -159,6 +159,7 @@ h1,
 }
 .app {
   height: 100dvh;
+  max-height: var(--client-height, none);
   display: flex;
   overflow: hidden;
 }
@@ -304,6 +305,7 @@ kbd {
   opacity: 0;
 }
 .bottom {
+  flex: none;
   height: 64px;
   border-top: 1px solid #e5e9f2;
   font-size: 13px;
@@ -845,6 +847,7 @@ button.primary:hover {
     position: fixed;
     left: 0;
     inset-block: 0;
+    max-height: var(--client-height, none);
     z-index: 8;
     width: min(270px, 85vw);
   }

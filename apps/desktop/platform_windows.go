@@ -109,6 +109,8 @@ func setWindowIcons(class string) {
 		}
 		if class == widgetClass {
 			installDesktopWindow(uintptr(hwnd))
+		} else if class == windowClass {
+			mainHandle.Store(uintptr(hwnd))
 		}
 		for mode, metric := range []uintptr{49, 11} { // SM_CXSMICON, SM_CXICON
 			size, _, _ := user32.NewProc("GetSystemMetrics").Call(metric)
