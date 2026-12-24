@@ -4,6 +4,7 @@ import { mobile, phoneStore } from "../mobile/mobile";
 import { advance, activity, isTeam, instance } from "./rules";
 import { change, merge, seed, day, type Item } from "./model";
 type Bridge = {
+  VisibleClientHeight?(): Promise<number>;
   ManualTransfers?(): Promise<boolean>;
   CheckUpdate(): Promise<string>;
   InstallUpdate(version: string): Promise<void>;
