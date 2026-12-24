@@ -306,6 +306,7 @@ export async function sync() {
     await writing;
     if (state.disk) throw Error(state.disk);
     failures = 0;
+    if (api) window.dispatchEvent(new Event("bear-synced"));
     set({ last: new Date().toLocaleTimeString("zh-CN", { hour12: false }) });
   } catch (e) {
     failures = Math.min(5, failures + 1);

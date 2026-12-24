@@ -39,11 +39,12 @@ func fromParent(kind string) bool {
 }
 
 type widgetProcess struct {
-	slot    int
-	cmd     *exec.Cmd
-	input   io.WriteCloser
-	updates chan string
-	done    chan struct{}
+	parentClosing bool // guarded by widgetLock; includes logout and remote switch changes
+	slot          int
+	cmd           *exec.Cmd
+	input         io.WriteCloser
+	updates       chan string
+	done          chan struct{}
 }
 
 var widgetLock sync.Mutex
@@ -77,6 +78,9 @@ func widgetSlot() int {
 func (a *App) CloseWidget(kind string) {
 	widgetLock.Lock()
 	w := widgets[kind]
+	if w != nil {
+		w.parentClosing = true
+	}
 	widgetLock.Unlock()
 	if w != nil {
 		w.close()
@@ -180,10 +184,11 @@ func (w *widgetProcess) read(output io.Reader, c context.Context, kind string) {
 			markWidget(kind, false)
 		}
 	}
+	userClosed := err == nil && !w.parentClosing
 	close(w.done)
 	widgetLock.Unlock()
 	if !exiting.Load() {
-		runtime.EventsEmit(c, "widget-closed", kind, err != nil)
+		runtime.EventsEmit(c, "widget-closed", kind, err != nil, userClosed)
 	}
 }
 func stopWidget() {

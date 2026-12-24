@@ -1,3 +1,4 @@
+import { widgetSync } from "./widgetSync";
 import { positionWidget } from "./widgetLayout";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -146,25 +147,34 @@ export function useWidget(
   }
   const [opened, setOpened] = useState<string[]>([]);
   const [pending, setPending] = useState<string[]>([]);
+  const prefs = useRef<ReturnType<typeof widgetSync> | null>(null);
+  const [syncStatus, setSyncStatus] = useState("");
+  const running = useRef(new Set<string>());
+  const changing = useRef(new Set<string>());
   function mark(kind: string, on: boolean) {
+    if (on) running.current.add(kind);
+    else running.current.delete(kind);
     setOpened((prev) =>
       on ? [...new Set([...prev, kind])] : prev.filter((k) => k !== kind),
     );
   }
-  async function toggle(kind: string, on: boolean) {
+  async function toggle(kind: string, on: boolean, userAction = true) {
     if (!native) {
       preview(kind);
       return;
     }
-    if (pending.includes(kind)) return;
+    if (changing.current.has(kind)) return;
+    changing.current.add(kind);
     setPending((p) => [...p, kind]);
     try {
       if (on) await native.ShowWidget(kind);
       else await native.CloseWidget(kind);
       mark(kind, on);
+      if (userAction) prefs.current?.record(kind, on);
     } catch (e) {
       notify(String(e));
     } finally {
+      changing.current.delete(kind);
       setPending((p) => p.filter((k) => k !== kind));
     }
   }
@@ -224,16 +234,36 @@ export function useWidget(
     });
     const closed = rt.EventsOn(
       "widget-closed",
-      (kind: string, error: boolean) => {
+      (kind: string, error: boolean, userClosed: boolean) => {
         pages.delete(kind);
         mark(kind, false);
+        if (userClosed) prefs.current?.record(kind, false);
         if (error) notify(types[kind] + "小组件已意外关闭，可重新打开");
       },
     );
-    const saved = localStorage.getItem("bear-widgets")?.split(",") || [];
-    for (const kind of Object.keys(types))
-      if (saved.includes(kind)) void toggle(kind, true);
+    const kinds = Object.keys(types);
+    const state = widgetSync(
+      kinds,
+      (values) => {
+        for (const kind of kinds) {
+          const on = values[kind] === true;
+          if (on !== running.current.has(kind)) void toggle(kind, on, false);
+        }
+      },
+      setSyncStatus,
+    );
+    prefs.current = state;
+    state.start();
+    window.addEventListener("bear-synced", state.sync);
+    const tray = rt.EventsOn(
+      "tray-widget",
+      (kind: string) => void toggle(kind, !running.current.has(kind)),
+    );
     return () => {
+      state.stop();
+      window.removeEventListener("bear-synced", state.sync);
+      prefs.current = null;
+      tray();
       publish.current = () => {};
       observe.disconnect();
       off();
@@ -242,15 +272,8 @@ export function useWidget(
       closed();
     };
   }, [notify]);
-  useEffect(() => {
-    if (!native) return;
-    if (!pending.length) localStorage.setItem("bear-widgets", opened.join(","));
-    return rt.EventsOn(
-      "tray-widget",
-      (kind: string) => void toggle(kind, !opened.includes(kind)),
-    );
-  }, [opened, pending]);
   return {
+    syncStatus,
     opened,
     pending,
     toggle,
