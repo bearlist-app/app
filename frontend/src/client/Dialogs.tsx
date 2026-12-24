@@ -4,10 +4,12 @@ import { colors, change, make, remove, type Item } from "./model";
 import { get, save } from "./store";
 export function ListForm({
   list,
+  join,
   close,
   go,
 }: {
   list?: Item;
+  join: () => void;
   close: () => void;
   go: (s: string) => void;
 }) {
@@ -68,6 +70,11 @@ export function ListForm({
         ))}
       </div>
       <div className="line">
+        {!list && (
+          <button type="button" className="invJoin" onClick={join}>
+            加入清单
+          </button>
+        )}
         {list?.id.startsWith("team:") ? (
           <small>请到协作页退出或解散</small>
         ) : (
