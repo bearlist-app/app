@@ -13,7 +13,7 @@ jobs:
         run: |
           set -eu
           get() {
-            curl --proto '=https' --retry 3 -fLsS --max-time 90 -o "$1.apk" "https://bearlist.tencent.enas.ltd/downloads/$2?platform=android"
+            curl --http1.1 --proto '=https' --retry 5 --retry-all-errors -fLsS --max-time 90 -o "$1.apk" "https://bearlist.tencent.enas.ltd/downloads/$2?platform=android"
             echo "$3  $1.apk" | sha256sum -c -
           }
           get 8 3493918db5031990731fcb94b422864019cde35a8f1ce61a 7f35a28baea7b7eef2eac5bc9031d7e2d583a024a96cc2c215bd31bf168531de
