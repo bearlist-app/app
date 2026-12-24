@@ -1,0 +1,63 @@
+name: Android upgrade to 2.2.13
+on:
+  push:
+    branches: [codex/test/upgrade-2213]
+    paths: ['.github/workflows/android-upgrade-2213.yml']
+permissions: {}
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Fetch and verify public signed APKs
+        run: |
+          set -eu
+          get() {
+            curl --http1.1 --proto '=https' --retry 5 --retry-all-errors -fLsS --max-time 90 -o "$1.apk" "https://bearlist.tencent.enas.ltd/downloads/$2?platform=android"
+            echo "$3  $1.apk" | sha256sum -c -
+          }
+          get 8 3493918db5031990731fcb94b422864019cde35a8f1ce61a 7f35a28baea7b7eef2eac5bc9031d7e2d583a024a96cc2c215bd31bf168531de
+          get 9 c6c831aebb0bba77404cce64c587145c7740a6c4f6d7b186 6a7976c9e80615ff678c85010b1136e8d62a50dca5d78264e064d21e0abfd6ac
+          get 10 68220b44d8be2a4cda28e36f0f251255a0e1ad656f53a737 81810a81dde562518127359d460d798a0c0db05cc0bd37be8bb69aa3e01171c1
+          get 11 96ad24fe26047147337a2fd31fe3b6356b126dafa5d62136 ad383889cba12bb6bf380344ca767b9a5f58108a2c7d2b14ba7adef3d3231c7c
+          get 12 505ed03736b202db333479a11727137426de4c851d915fa3 e825a3725ff5beb838042fd97e60626c28694db8104e416495e45408cc9e36b4
+          get 13 a2c2560be9bff1f4955cb9819f3a3f86dba3bc0022efed1d 38d23018492a42f4dedc8481a0c6ab723db9c5a4f41e7d2064ac8c9a7ac1ca4e
+      - name: Android 15 emulator and in-place upgrades
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sudo chown "$USER" /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "emulator" "$image" >/dev/null
+          echo no | avdmanager create avd -n qa -k "$image"
+          adb start-server
+          emulator -list-avds
+          emulator -avd qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 >emulator.log 2>&1 &
+          pid=$!
+          trap 'tail -40 emulator.log; adb emu kill || true' EXIT
+          for i in {1..60}; do
+            kill -0 "$pid" || exit 1
+            if adb get-state 2>/dev/null | grep -q device; then break; fi
+            sleep 2
+          done
+          adb get-state
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          id=ltd.enas.bearlist
+          marker=/sdcard/Android/data/$id/files/upgrade.txt
+          identity() { adb shell dumpsys package "$id" | grep -E 'userId=|firstInstallTime=|appId='; }
+          for n in 12 11 10 9 8; do
+            adb install "$n.apk"
+            adb shell dumpsys package "$id" | grep -F "versionName=2.2.$n"
+            identity >before
+            adb shell mkdir -p "$(dirname "$marker")"
+            adb shell "echo check-$n > $marker"
+            adb install -r 13.apk
+            identity >after
+            diff before after
+            adb shell cat "$marker" | grep "check-$n"
+            adb shell dumpsys package "$id" | grep 'versionName=2.2.13'
+            echo "PASS Android 2.2.$n -> 2.2.13"
+            adb uninstall "$id"
+          done
