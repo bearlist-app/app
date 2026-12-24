@@ -1,18 +1,13 @@
 import { requestAccount } from "../client/store";
 import { dateKey } from "../client/model";
 
-// Keep the key in memory only. Never write it into the synced profile or a URL.
-type Profile = { base: string; chat: string; audio: string; key: string };
-const profiles = new Map<string, Profile>();
-export function clearAssistant() {
-  profiles.clear();
-}
-function profile(mode: string): Profile {
-  return (
-    profiles.get(mode) ??
-    profiles.get("plan") ?? { base: "", chat: "", audio: "", key: "" }
-  );
-}
+import {
+  checkAccount,
+  currentAIAccount,
+  loadProfile,
+  saveProfile,
+  type Profile,
+} from "./aiConfig";
 
 function mobileService(scene: string) {
   function endpoint(raw: string) {
@@ -37,14 +32,17 @@ function mobileService(scene: string) {
     path: string,
     body?: FormData | string,
     key = "",
+    config?: Profile,
+    id = currentAIAccount(),
   ) {
-    await verifyAssistant();
-    const saved = profile(scene);
     const url = endpoint(base);
-    if (!key) {
+    if (key) await verifyAssistant();
+    else {
+      const saved = config ?? (await loadProfile(scene, id)).profile;
       if (url !== saved.base) throw Error("服务商已变更，请重新配置");
       key = saved.key;
     }
+    checkAccount(id);
     const headers = new Headers();
     if (key) headers.set("Authorization", "Bearer " + key);
     if (typeof body === "string")
@@ -64,7 +62,9 @@ function mobileService(scene: string) {
       });
       if (!res.ok)
         throw Error("服务商返回 " + res.status + "，请检查密钥和模型");
-      return await res.json();
+      const data = await res.json();
+      checkAccount(id);
+      return data;
     } catch (e) {
       if (e instanceof TypeError)
         throw Error("无法连接服务商，请检查网络及接口是否支持浏览器跨域访问");
@@ -76,8 +76,8 @@ function mobileService(scene: string) {
 
   return {
     async AISettings() {
-      const saved = profile(scene);
-      return [saved.base, saved.chat, saved.audio];
+      const { profile: saved, revision } = await loadProfile(scene);
+      return [saved.base, saved.chat, saved.audio, String(revision), "cloud"];
     },
     async SetAI(
       base: string,
@@ -85,26 +85,22 @@ function mobileService(scene: string) {
       audio: string,
       key: string,
       reuse = false,
+      expected = "",
     ) {
+      const id = currentAIAccount();
       if (reuse) {
-        const saved = profile(scene);
-        if (base !== saved.base || !saved.key || key)
+        const saved = (await loadProfile(scene, id)).profile;
+        if (base !== saved.base || key)
           throw Error("请重新填写 API Key");
         key = saved.key;
       }
-      if (!base) {
-        profiles.set(scene, { base: "", chat: "", audio: "", key: "" });
-        return;
-      }
-      await verifyAssistant();
-      if (!chat && !audio) throw Error("请填写对话模型或转写模型");
-      profiles.set(scene, { base: endpoint(base), chat, audio, key });
-    },
-    async SetAIModel(base: string, chat: string) {
-      await verifyAssistant();
-      const saved = profile(scene);
-      if (base !== saved.base || !chat) throw Error("请重新配置模型");
-      profiles.set(scene, { ...saved, chat });
+      if (base && !chat && !audio) throw Error("请填写对话模型或转写模型");
+      await saveProfile(
+        scene,
+        { base: base ? endpoint(base) : "", chat, audio, key },
+        expected,
+        id,
+      );
     },
     async AIModels(base: string, key: string): Promise<string[]> {
       const result = await request(base, "/models", undefined, key);
@@ -118,7 +114,8 @@ function mobileService(scene: string) {
         .slice(0, 500);
     },
     async AskAI(base: string, mode: string, text: string): Promise<string> {
-      const saved = profile(scene);
+      const id = currentAIAccount();
+      const saved = (await loadProfile(scene, id)).profile;
       if (
         !saved.chat ||
         saved.base !== base ||
@@ -147,6 +144,9 @@ function mobileService(scene: string) {
             { role: "user", content: text },
           ],
         }),
+        "",
+        saved,
+        id,
       );
       const content = result?.choices?.[0]?.message?.content;
       if (typeof content !== "string" || !content.trim())
@@ -154,12 +154,20 @@ function mobileService(scene: string) {
       return content;
     },
     async transcribe(base: string, file: File): Promise<string> {
-      const saved = profile(scene);
+      const id = currentAIAccount();
+      const saved = (await loadProfile(scene, id)).profile;
       if (!saved.audio || saved.base !== base) throw Error("请检查转写模型");
       const body = new FormData();
       body.append("model", saved.audio);
       body.append("file", file, "recording." + file.name.split(".").pop());
-      const result = await request(base, "/audio/transcriptions", body);
+      const result = await request(
+        base,
+        "/audio/transcriptions",
+        body,
+        "",
+        saved,
+        id,
+      );
       if (typeof result?.text !== "string" || !result.text.trim())
         throw Error("未识别到语音");
       return result.text;

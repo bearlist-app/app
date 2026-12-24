@@ -85,14 +85,24 @@ export function VoiceQuick({
   const panel = useRef<HTMLDivElement>(null);
   const open = stage !== "closed";
   useEffect(() => {
-    let mounted = true;
-    ai?.AISettings()
-      .then((v) => {
-        if (mounted) setSettings(v);
-      })
-      .catch(() => {});
+    let version = 0;
+    function reload() {
+      const id = ++version;
+      ai?.AISettings()
+        .then((v) => {
+          if (id === version) setSettings(v);
+        })
+        .catch(() => {
+          if (id === version) setSettings([]);
+        });
+    }
+    reload();
+    window.addEventListener("focus", reload);
+    window.addEventListener("online", reload);
     return () => {
-      mounted = false;
+      version++;
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("online", reload);
       discard();
     };
   }, []);

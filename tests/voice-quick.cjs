@@ -213,6 +213,11 @@ async function test() {
       await p.route(/\/member\/(status|access)$/, route => route.fulfill({
         json: {vip:true, orders:[], vipOnly:{assistant:true}, allowed:{assistant:true}, revision:1},
       }));
+      const vaultRequests = [];
+      p.on("request", r => {
+        if (r.url() === base + "/member/ai-config")
+          vaultRequests.push(r.postDataJSON());
+      });
       await p.goto(base + "/app");
       await p.locator("[name=username]").fill("test");
       await p.locator("[name=password]").fill(pass);
@@ -232,6 +237,22 @@ async function test() {
       await fits();
       await hit("保存设置");
       await p.locator(".ai-settings").waitFor({ state: "hidden" });
+      const writes = vaultRequests.filter(q => q.action === "write");
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].scene, "tasks");
+      assert.ok(writes[0].ciphertext.length > 40);
+      assert.ok(!JSON.stringify(vaultRequests).includes("test-secret"));
+      assert.ok(!JSON.stringify(vaultRequests).includes(model));
+      // A second installation has only the account login, no previous browser data.
+      const device = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+      await device.goto(base + "/app");
+      await device.locator("[name=username]").fill("test");
+      await device.locator("[name=password]").fill(pass);
+      await device.locator(".enter").click();
+      await device.locator(".vq-mic").waitFor({timeout:10000});
+      assert.ok(await device.evaluate(() => !JSON.stringify([localStorage, sessionStorage]).includes("test-secret")));
+      await device.close();
+      console.log("Encrypted profile restored on a fresh device");
       await tap(p.locator(".phoneTabs").getByText("收集箱"));
     } else {
       await p.goto(base);
