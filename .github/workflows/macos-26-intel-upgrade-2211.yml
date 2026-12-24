@@ -1,0 +1,55 @@
+name: macOS Intel host ARM package check to 2.2.11
+on:
+  push:
+    branches: [codex/test/upgrade-2211]
+    paths: ['.github/workflows/macos-26-intel-upgrade-2211.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'bearlist-app/app'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel]
+        previous: ['2.2.9', '2.2.8']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash tools/ci-toolchain.sh
+      - name: Select the ARM64 distribution for the Intel test host
+        run: |
+          # The Go test runs on x86. Verify ARM64 package contents and native
+          # Installer behavior separately, without launching the ARM64 executable.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("tests/upgrade/rehearse.py")
+          s = p.read_text()
+          s = s.replace('return run("go", "env", "GOOS") + "-" + run("go", "env", "GOARCH")', 'return "darwin-arm64"')
+          s = s.replace('    code = (HERE', """    update = src / 'apps/desktop/update.go'
+              text = update.read_text()
+              assert 'const target = runtime.GOOS + "-" + runtime.GOARCH' in text
+              update.write_text(text.replace('const target = runtime.GOOS + "-" + runtime.GOARCH', 'const target = "darwin-arm64"'))
+              code = (HERE""")
+          s = s.replace('        actual = run("plutil"', '        pc.require("arm64" in run("lipo", "-archs", binary), "expected arm64")\n        actual = run("plutil"')
+          p.write_text(s)
+          PY
+      - name: Fetch original builds and signed manifests
+        env:
+          TEST_RUNNER: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 tests/upgrade/rehearse.py fetch ${{ matrix.previous }}
+      - name: Install previous package, exercise updater, upgrade and reopen local data
+        env:
+          TEST_RUNNER: ${{ runner.environment }}
+        run: |
+          source tools/mirrors.sh
+          python3 -X utf8 tests/upgrade/rehearse.py install ${{ matrix.previous }}
