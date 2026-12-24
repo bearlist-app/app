@@ -102,6 +102,37 @@ const nav = [
   ["trash", "垃圾桶", Trash2, "#8793a7"],
 ] as const;
 function App() {
+  useEffect(() => {
+    const getHeight = api?.VisibleClientHeight;
+    if (!getHeight) return;
+    const root = document.documentElement.style;
+    let request = 0;
+    let frame = 0;
+    const measure = () => {
+      const id = ++request;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(async () => {
+        const pixels = await getHeight().catch(() => 0);
+        if (id !== request) return;
+        const height = Math.floor(pixels / window.devicePixelRatio);
+        if (height > 0 && height < window.innerHeight)
+          root.setProperty("--client-height", height + "px");
+        else root.removeProperty("--client-height");
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("focus", measure);
+    document.addEventListener("visibilitychange", measure);
+    return () => {
+      request++;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("focus", measure);
+      document.removeEventListener("visibilitychange", measure);
+      root.removeProperty("--client-height");
+    };
+  }, []);
   const [scan, setScan] = useState<string | null>(null);
   const team = useTeam();
   useEffect(() => {
