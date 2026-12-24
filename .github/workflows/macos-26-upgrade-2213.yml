@@ -1,0 +1,41 @@
+name: macOS 26 upgrade to 2.2.13
+on:
+  push:
+    branches: [codex/test/upgrade-2213]
+    paths: ['.github/workflows/macos-26-upgrade-2213.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'bearlist-app/app'
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        os: [macos-26]
+        previous: ['2.2.8', '2.2.12']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash tools/ci-toolchain.sh
+      - if: runner.os == 'Linux'
+        run: bash tools/ci-linux-deps.sh
+      - name: Fetch original builds and signed manifests
+        env:
+          TEST_RUNNER: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 tests/upgrade/rehearse.py fetch ${{ matrix.previous }}
+      - name: Install previous package, exercise updater, upgrade and reopen local data
+        env:
+          TEST_RUNNER: ${{ runner.environment }}
+        run: |
+          source tools/mirrors.sh
+          python3 -X utf8 tests/upgrade/rehearse.py install ${{ matrix.previous }}
