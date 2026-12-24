@@ -13,12 +13,12 @@ async function main() {
       : {},
   );
   const errors = [];
-  async function page(width, height) {
+  async function page(width, height, scale = 1.25) {
     const p = await browser.newPage({
       viewport: { width, height },
       screen: { width: 1440, height: 900 },
       locale: "zh-CN",
-      deviceScaleFactor: 1.25,
+      deviceScaleFactor: scale,
     });
     p.setDefaultTimeout(15000);
     p.on("pageerror", (e) => {
@@ -40,7 +40,7 @@ async function main() {
     return p;
   }
   try {
-    const p = await page(1280, 800);
+    const p = await page(1707, 1044, 1.5);
     await p.addInitScript(() => {
       const handlers = {};
       window.runtime = {
@@ -53,6 +53,7 @@ async function main() {
       window.go = {
         main: {
           App: {
+            VisibleClientHeight: async () => window.clientPixels ?? Math.round(996 * devicePixelRatio),
             ResumeLogin: async () => true,
             Load: async () => JSON.stringify({ version: 1, items: [] }),
             LegacyAvailable: async () => false,
@@ -106,6 +107,29 @@ async function main() {
       };
     });
     await p.goto(origin);
+    const toolbar = p.locator("nav .bottom");
+    await toolbar.waitFor();
+    async function checkToolbar(limit) {
+      for (const name of ["云同步", "立即同步", "外观主题", "设置"]) {
+        const button = toolbar.locator('[title="' + name + '"]');
+        const box = await button.boundingBox();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= limit,
+          name + " outside visible area " + limit + ": " + JSON.stringify(box));
+        await button.click({trial:true});
+      }
+    }
+    // At 150% Windows can reserve 72 physical pixels below a 1044 CSS-px WebView.
+    await p.waitForFunction(() => document.querySelector("nav .bottom").getBoundingClientRect().bottom <= 996, null, {timeout:8000});
+    await checkToolbar(996);
+    if (shots) await p.screenshot({path:path.join(shots,"sidebar-150.png"),clip:{x:0,y:0,width:1707,height:996}});
+    await p.evaluate(() => { window.clientPixels = 0; });
+    await p.setViewportSize({width:820,height:560});
+    await p.locator("nav .links").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await checkToolbar(560);
+    await p.setViewportSize({width:1280,height:800});
+    await p.waitForFunction(() => document.querySelector("nav .bottom").getBoundingClientRect().bottom === 800);
+    await checkToolbar(800);
+
     await p.locator('[title="全部功能"]').click();
     assert.equal(await p.getByText("桌面小组件", { exact: true }).count(), 0);
     assert.equal(await p.locator('[title="桌面小组件"]').count(), 0);
@@ -169,6 +193,10 @@ async function main() {
     await p.getByText("刷新模型").click();
     await p.getByText(/已保留当前模型/).waitFor();
     assert.equal(await model.inputValue(), "chat-next");
+    p.once("dialog", async d => {
+      assert.match(d.message(), /其他设备也将同步清除/);
+      await d.accept();
+    });
     await p.getByText("清除配置和密钥").click();
     await service.waitFor({ state: "hidden" });
     assert.deepEqual(await p.evaluate(() => window.savedAI), ["", "", "", ""]);
