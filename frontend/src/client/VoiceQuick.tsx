@@ -96,11 +96,16 @@ export function VoiceQuick({
           if (id === version) setSettings([]);
         });
     }
+    function resume() {
+      if (!document.hidden) reload();
+    }
     reload();
+    document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", reload);
     window.addEventListener("online", reload);
     return () => {
       version++;
+      document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", reload);
       window.removeEventListener("online", reload);
       discard();

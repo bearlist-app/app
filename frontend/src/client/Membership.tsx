@@ -81,27 +81,32 @@ export function Membership({
             <b className="memberName">{account}</b>
           </>
         )}
-        <strong
-          className={
-            account
-              ? m.vip && !memberError
-                ? "memberStatus isVip"
-                : "memberStatus"
-              : undefined
-          }
-        >
-          <Crown size={account ? 15 : 20} />{" "}
-          {memberError
-            ? "会员状态待确认"
-            : m.vip
-              ? "小熊 VIP"
-              : m.until
-                ? "VIP 已到期"
-                : "普通账号"}
-        </strong>
-        <button aria-label="刷新会员状态" onClick={() => void refreshMember()}>
-          <RefreshCw size={16} />
-        </button>
+        <div className="memberIdentity">
+          <strong
+            className={
+              account
+                ? m.vip && !memberError
+                  ? "memberStatus isVip"
+                  : "memberStatus"
+                : undefined
+            }
+          >
+            <Crown size={account ? 15 : 20} />{" "}
+            {memberError
+              ? "会员状态待确认"
+              : m.vip
+                ? "小熊 VIP"
+                : m.until
+                  ? "VIP 已到期"
+                  : "普通账号"}
+          </strong>
+          <button
+            aria-label="刷新会员状态"
+            onClick={() => void refreshMember()}
+          >
+            <RefreshCw size={16} />
+          </button>
+        </div>
         {!expanded && (
           <button className="upgrade" onClick={() => show(!visible)}>
             {visible ? "收起" : m.vip ? "续费会员" : "升级会员"}
@@ -109,9 +114,13 @@ export function Membership({
         )}
       </header>
       {m.until > 0 && (
-        <small>
-          会员有效期至{" "}
-          {new Date(m.until).toLocaleString("zh-CN", { hour12: false })}
+        <small
+          title={new Date(m.until).toLocaleString("zh-CN", { hour12: false })}
+        >
+          {mobile && account ? "有效期至 " : "会员有效期至 "}
+          {mobile && account
+            ? new Date(m.until).toLocaleDateString("zh-CN")
+            : new Date(m.until).toLocaleString("zh-CN", { hour12: false })}
         </small>
       )}
       {visible && (

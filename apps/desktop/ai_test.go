@@ -171,7 +171,7 @@ func TestAIConfigSyncLegacyAndSecondDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, err := a.SyncedScene("tasks")
-	if err != nil || fields[4] != "local" || fields[3] != "0" || strings.Contains(strings.Join(fields, ","), original.Key) {
+	if err != nil || len(fields) != 6 || fields[5] != "saved" || fields[4] != "local" || fields[3] != "0" || strings.Contains(strings.Join(fields, ","), original.Key) {
 		t.Fatal("unexpected legacy metadata", err)
 	}
 	if v, err := second.SyncedScene("tasks"); err != nil || v[0] != "" {
@@ -188,6 +188,9 @@ func TestAIConfigSyncLegacyAndSecondDevice(t *testing.T) {
 	}
 	if got, err := second.readScene("tasks"); err != nil || got != original {
 		t.Fatal("second device failed", err)
+	}
+	if v, err := second.SyncedScene("tasks"); err != nil || len(v) != 6 || v[4] != "cloud" || v[5] != "saved" || strings.Contains(strings.Join(v, ","), original.Key) {
+		t.Fatal("unexpected cloud credential metadata", err)
 	}
 	if err = second.SaveSyncedScene("tasks", original.URL, "updated", original.Audio, "", true, "1"); err != nil {
 		t.Fatal(err)
