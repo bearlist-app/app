@@ -24,12 +24,22 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           sudo chown "$USER" /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
           image='system-images;android-35;google_apis;x86_64'
           sdkmanager "emulator" "$image" >/dev/null
           echo no | avdmanager create avd -n qa -k "$image"
-          emulator -avd qa -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >emulator.log 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 240 adb wait-for-device
+          adb start-server
+          emulator -list-avds
+          emulator -avd qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 >emulator.log 2>&1 &
+          pid=$!
+          trap 'tail -40 emulator.log; adb emu kill || true' EXIT
+          for i in {1..60}; do
+            kill -0 "$pid" || exit 1
+            if adb get-state 2>/dev/null | grep -q device; then break; fi
+            sleep 2
+          done
+          adb get-state
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           id=ltd.enas.bearlist
           marker=/sdcard/Android/data/$id/files/upgrade.txt
