@@ -1,4 +1,4 @@
-name: macOS Intel host ARM package check to 2.2.11
+name: Diagnose macOS bundle paths on Intel to 2.2.11
 on:
   push:
     branches: [codex/test/upgrade-2211]
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26-intel]
-        previous: ['2.2.9', '2.2.8']
+        previous: ['2.2.8']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -40,6 +40,14 @@ jobs:
               update.write_text(text.replace('const target = runtime.GOOS + "-" + runtime.GOARCH', 'const target = "darwin-arm64"'))
               code = (HERE""")
           s = s.replace('        actual = run("plutil"', '        pc.require("arm64" in run("lipo", "-archs", binary), "expected arm64")\n        actual = run("plutil"')
+          s = s.replace('        binary, = Path("/Applications").glob("*.app/Contents/MacOS/BearList")', """        installed = list(Path("/Applications").glob("*.app/Contents/MacOS/BearList"))
+                  def app_version(f):
+                      return run("plutil", "-extract", "CFBundleShortVersionString", "raw", f.parents[1] / "Info.plist")
+                  for f in installed:
+                      print("BUNDLE", f.parents[2].name, app_version(f), run("plutil", "-extract", "CFBundleIdentifier", "raw", f.parents[1] / "Info.plist"), flush=True)
+                  if len(installed) != 1:
+                      print("::warning::More than one app bundle remains after install")
+                  binary, = [f for f in installed if app_version(f) == version]""")
           p.write_text(s)
           PY
       - name: Fetch original builds and signed manifests
