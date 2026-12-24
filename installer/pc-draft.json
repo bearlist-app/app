@@ -1,29 +1,29 @@
 {
-  "run": 51512007218,
-  "commit": "efe379addda77b7697928587724ca557718e6c52",
+  "run": 51520648261,
+  "commit": "af5c2e5dd6d776f1a8a674bc6feceb3513600f5e",
   "signatures": {
     "windows-amd64": {
-      "Version": "2.2.10",
+      "Version": "2.2.11",
       "Platform": "windows-amd64",
-      "SHA256": "ecd68983be5f273c1660a7e2cd71f962cf7590d4c37af5f9c09ca8faf3cb2913",
-      "Signature": "szc/s9BQLU5/DSTBZlfaK5iINnSaMAt3OHLpPpgM1J5J5V/8Olwobc4xR+Ryum0m6wg4aqqa5+fO/ECn6X6PAw=="
+      "SHA256": "3ca83c419a53a97d6a2e0b9955027ab39ca50ff152bf1f5810201117ce3ec078",
+      "Signature": "hGcq/nVckEziM8gs+kmJ1ON8SAdFHShg9gyZc2YPJSx+4hV+q/3DgMdaxc9GguUe7ohGml8I8USaoZw4jp3sAQ=="
     },
     "darwin-arm64": {
-      "Version": "2.2.10",
+      "Version": "2.2.11",
       "Platform": "darwin-arm64",
-      "SHA256": "6b1639d477b81816a7d7cb44c8f90155f84835c64191f9e3a05cf60d47f15290",
-      "Signature": "ZSRCmB9NssX8oh2M3eXvBoqw3/wTztTWjvCgo7KBgjHM06Wc9JfOakFjd+Ap+zXjUV4zvUrDVYZx/1PV+lm6Bw=="
+      "SHA256": "f410fd955d18c8273c7d9e5b43a8d337d70c067abbaeb8205749bac0ad110f5b",
+      "Signature": "iktG2/k5jy8GlQnniFIKoYXmlMjstnnR9/FtR/srb7Gri5tTKg+brtFST6p0k7g53tPYbNgoq5rHAhOMMl3lCA=="
     },
     "linux-amd64": {
-      "Version": "2.2.10",
+      "Version": "2.2.11",
       "Platform": "linux-amd64",
-      "SHA256": "f325cd25815b0aef3269452a0be50eac6177de36d3baeae2c1521803fec7cc51",
-      "Signature": "p3qMq3N5nlCgz68k4n4p7EMaqzb/ax3QQJhkoxChnvUCM/IVLeXPX9c91VyETkphJOz1rC7KSIRu3MZNt7j5Dw=="
+      "SHA256": "00d2dd83d6e281634448abe8b083a4082f2eba83843c69c187b11253711b2b86",
+      "Signature": "MxUEyhvhH69owhm/JkYHvwl68JIjxWmyfimpLNFvYAVsBXiHOSb41HpqP6fhHm/unxLlqnujMarWQPL49ts5Dg=="
     }
   },
   "android": {
-    "source": "a1637ed272338561c3d84150e7451b53f6640456f3e5ff8b04793d56cdb49884",
-    "signed": "81810a81dde562518127359d460d798a0c0db05cc0bd37be8bb69aa3e01171c1",
-    "patch": "cf1ed63222e71f172430418b826cf188e2a0a72a21bc00154e7d0a2cfa511555"
+    "source": "f5bc0626bbbd53e7a6898d9b8fe7c5793d3cc6f3d9d91b3459c6ce6d5debd18f",
+    "signed": "ad383889cba12bb6bf380344ca767b9a5f58108a2c7d2b14ba7adef3d3231c7c",
+    "patch": "db0104798c17dab2a7fed6a0c0cbfb1c420f01d877d5ed9381e1c5697a415203"
   }
 }
