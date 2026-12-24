@@ -53,6 +53,7 @@ async function test() {
     viewport: phone
       ? { width: 390, height: 844 }
       : { width: 1280, height: 820 },
+    ...(phone ? { userAgent: "Android BearListAndroid/2.2.12" } : {}),
     hasTouch: phone,
     isMobile: phone,
     locale: "zh-CN",
@@ -211,7 +212,7 @@ async function test() {
       }
       // Exercise the mobile voice flow with an entitled test account.
       await p.route(/\/member\/(status|access)$/, route => route.fulfill({
-        json: {vip:true, orders:[], vipOnly:{assistant:true}, allowed:{assistant:true}, revision:1},
+        json: {vip:true, until:Date.now()+86400000*365, orders:[], prices:{}, channels:[], vipOnly:{assistant:true}, allowed:{assistant:true}, revision:1},
       }));
       const vaultRequests = [];
       p.on("request", r => {
@@ -224,6 +225,21 @@ async function test() {
       await tap(p.locator(".enter"));
       await quick.waitFor();
       assert.equal(await p.locator(".vq-mic").count(), 0);
+      await tap(p.locator(".phoneTabs").getByText("更多"));
+      await hit("设置与同步");
+      await p.getByText("Android · 2.2.12").waitFor();
+      await fits();
+      await p.getByText("续费会员").waitFor();
+      for (const [width,height] of [[320,568],[360,780],[430,932],[740,360],[390,844]]) {
+        await p.setViewportSize({width,height});
+        assert.ok(await p.locator(".phonePrefContent").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+        assert.ok(await p.locator(".phonePrefBar").evaluate(el=>el.getBoundingClientRect().top>=0));
+      }
+      await shot("version");
+      await tap(p.getByRole("button",{name:"刷新会员状态"}));
+      await hit("续费会员");
+      await hit("收起");
+      await tap(p.locator('.phonePrefBar [title="关闭"]'));
       await tap(p.locator(".phoneTabs").getByText("更多"));
       await hit("AI 助手");
       await hit("语音添加");
@@ -245,12 +261,37 @@ async function test() {
       assert.ok(!JSON.stringify(vaultRequests).includes(model));
       // A second installation has only the account login, no previous browser data.
       const device = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+      await device.route(/\/member\/(status|access)$/, route => route.fulfill({
+        json: {vip:true, orders:[], vipOnly:{assistant:true}, allowed:{assistant:true}, revision:1},
+      }));
+      let authorized = false;
+      await device.route(model + "/**", route => {
+        if (route.request().method() === "OPTIONS") return route.fulfill({
+          status:204, headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization","access-control-allow-methods":"GET"},
+        });
+        authorized = route.request().headers().authorization === "Bearer test-secret";
+        return route.fulfill({json:{data:[{id:"Qwen/Qwen3-8B"},{id:"FunAudioLLM/SenseVoiceSmall"}]},headers:{"access-control-allow-origin":base}});
+      });
       await device.goto(base + "/app");
       await device.locator("[name=username]").fill("test");
       await device.locator("[name=password]").fill(pass);
       await device.locator(".enter").click();
-      await device.locator(".vq-mic").waitFor({timeout:10000});
+      await device.locator(".vq-mic").waitFor({timeout:kit ? 25000 : 10000});
       assert.ok(await device.evaluate(() => !JSON.stringify([localStorage, sessionStorage]).includes("test-secret")));
+      await device.locator(".phoneTabs").getByText("更多").click();
+      await device.getByRole("button",{name:"AI 助手",exact:true}).click();
+      await device.getByRole("button",{name:"语音添加",exact:true}).click();
+      await device.getByRole("button",{name:"模型设置",exact:true}).click();
+      await device.getByText(/API Key 已从云端同步/).waitFor();
+      if(shots) await device.screenshot({path:path.join(shots,"mobile-synced-key.png")});
+      const input = device.locator(".ai-settings input[type=password]");
+      assert.equal(await input.inputValue(),"");
+      assert.ok(!(await device.content()).includes("test-secret"));
+      await device.locator(".ai-settings").getByText(/已获取|已保留当前模型/).waitFor();
+      assert.ok(authorized);
+      await input.fill("unsaved-example");
+      await device.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      assert.equal(await input.inputValue(),"unsaved-example");
       await device.close();
       console.log("Encrypted profile restored on a fresh device");
       await tap(p.locator(".phoneTabs").getByText("收集箱"));

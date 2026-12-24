@@ -1,3 +1,4 @@
+import { mobile } from "../mobile/mobile";
 import { TimeField } from "./TimeField";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -280,7 +281,13 @@ export function Assistant({
   const [modelStatus, setModelStatus] = useState("");
   const query = useRef(0);
   const localConfig = config[4] === "local" && !!base;
-  const reuseKey = !!base && form[0].trim() === base && !form[3].trim();
+  const edited = useRef(false);
+  const [syncError, setSyncError] = useState("");
+  const reuseKey =
+    config[5] !== "empty" &&
+    !!base &&
+    form[0].trim() === base &&
+    !form[3].trim();
   const textLabel =
     mode === "plan" ? "对话模型" : mode === "tasks" ? "提取模型" : "总结模型";
   function selectProvider(url: string, values = config) {
@@ -308,6 +315,8 @@ export function Assistant({
     report("");
   }
   function openSettings(values = config) {
+    edited.current = false;
+    setSyncError("");
     const p = providers.find((p) => p.url === values[0]);
     const usable = voice ? !!values[2] && (!p || p === speech) : !!values[1];
     selectProvider(usable ? (p?.url ?? "") : recommended.url, values);
@@ -326,6 +335,7 @@ export function Assistant({
     query.current++;
     setForm(["", "", "", ""]);
     setSettings(false);
+    edited.current = false;
     report("");
   }
   useEffect(() => {
@@ -352,18 +362,57 @@ export function Assistant({
   useEffect(() => {
     setModels([]);
     setModelStatus("");
-    if (settings && providerURL && providerURL === base)
+    if (
+      settings &&
+      providerURL &&
+      providerURL === base &&
+      config[5] !== "empty"
+    )
       void refreshModels(base, "");
     return () => {
       query.current++;
     };
-  }, [settings, providerURL, base, audio]);
+  }, [settings, providerURL, base, audio, config[3]]);
+  // Android can resume a suspended WebView without a focus event. Re-read
+  // the account profile, but never replace an in-progress form or key.
+  useEffect(() => {
+    if (!mobile || !ai || busy || loadingConfig) return;
+    let generation = 0;
+    const service = ai;
+    async function refresh() {
+      if (document.hidden || (settings && edited.current)) return;
+      const current = ++generation;
+      try {
+        const values = await service.AISettings();
+        if (generation !== current || (settings && edited.current)) return;
+        setSyncError("");
+        if (
+          values.length === config.length &&
+          values.every((v, i) => config[i] === v)
+        )
+          return;
+        setConfig(values);
+        if (settings) openSettings(values);
+      } catch {
+        if (generation === current)
+          setSyncError("模型配置同步失败，请检查网络后重新打开模型设置。");
+      }
+    }
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      generation++;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [settings, mode, busy, loadingConfig, config]);
   useEffect(() => {
     let active = true;
     if (voiceSetup && !setupDone.current && mode === "plan") {
       setMode("tasks");
       return;
     }
+    setSyncError("");
     setConfig(["", "", ""]);
     setLoadingConfig(!!ai);
     ai?.AISettings()
@@ -538,7 +587,12 @@ export function Assistant({
           }}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <div className="ai-settings">
+          <div
+            className="ai-settings"
+            onChangeCapture={() => {
+              edited.current = true;
+            }}
+          >
             <div className="ai-line">
               <h2 id="ai-title">{current[1]} · 模型设置</h2>
               <span className="grow" />
@@ -569,6 +623,7 @@ export function Assistant({
                 <button
                   className="blue"
                   onClick={() => {
+                    edited.current = true;
                     setForm([
                       recommended.url,
                       recommendedModel(recommended),
@@ -646,17 +701,33 @@ export function Assistant({
             )}
             <p>
               {provider
-                ? voice
-                  ? "同一个 API Key 用于转写和文字处理。"
-                  : "填写所选服务商的 API Key。"
+                ? reuseKey
+                  ? ""
+                  : voice
+                    ? "同一个 API Key 用于转写和文字处理。"
+                    : "填写所选服务商的 API Key。"
                 : "请填写兼容 Chat Completions 的接口" +
                   (voice ? "，并确保支持 Audio Transcriptions。" : "。")}
               {localConfig
                 ? "检测到本机旧配置。点击「保存并同步」后，配置和 API Key 才会加密上传。"
-                : "配置和 API Key 加密保存在云端，同一账号的其他设备会自动读取。"}
+                : "配置和密钥加密保存，同一账号可跨设备使用。"}
               Cloud 托管密钥，可解密配置。
-              {base && !reuseKey && "保存将替换此场景的配置。"}
+              {base && form[0].trim() !== base && "保存将替换此场景的配置。"}
             </p>
+            {config[4] === "cloud" && (
+              <small role="status" className="ai-key-status">
+                {syncError ||
+                  (reuseKey
+                    ? "API Key 已从云端同步，留空即可使用。"
+                    : !base
+                      ? "当前场景暂无云端配置。旧版用户请在原设备打开相同场景，选择「保存并同步」。"
+                      : form[0].trim() !== base
+                        ? "所选服务商与已同步的配置不同，请单独填写密钥。"
+                        : form[3].trim()
+                          ? "保存后将同步新密钥。"
+                          : "云端配置未包含 API Key。")}
+              </small>
+            )}
             {["服务地址", textLabel, "转写模型", "API Key"].map((label, i) =>
               (provider && i < 3) || (!voice && i === 2) ? null : (
                 <label key={label}>
@@ -672,7 +743,11 @@ export function Assistant({
                         "生成回复、提取任务",
                         "语音转文字",
                         reuseKey
-                          ? "已保存，留空沿用原密钥"
+                          ? config[4] === "cloud"
+                            ? syncError
+                              ? "请重新同步"
+                              : "••••••••  已同步"
+                            : "已保存，留空沿用原密钥"
                           : "输入服务商的 API Key",
                       ][i]
                     }
@@ -750,6 +825,7 @@ export function Assistant({
           </div>
         </dialog>
       )}
+      {!settings && syncError && <small role="alert">{syncError}</small>}
       {voice && !audio && (
         <button
           className="ai-guide"
