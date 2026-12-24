@@ -196,6 +196,37 @@ export const phoneStore = {
     authorization = auth;
     return true;
   },
+  async TeamSync(body: string) {
+    if (!authorization) throw Error("请先登录");
+    const response = await fetch("/team.json", {
+      method: "POST",
+      redirect: "error",
+      credentials: "omit",
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authorization,
+      },
+      body,
+    });
+    const raw = await response.text();
+    if (!response.ok)
+      throw Error(
+        response.status === 401
+          ? "请重新登录"
+          : raw.slice(0, 140) || "协作请求失败",
+      );
+    const data = JSON.parse(raw);
+    if (
+      data.version !== 1 ||
+      data.user !== account.slice(8) ||
+      !Array.isArray(data.rooms) ||
+      !Array.isArray(data.items)
+    )
+      throw Error("协作响应格式错误或账号不匹配");
+    return raw;
+  },
   async AccountRequest(_server: string, op: string, body: string) {
     const r = await fetch("/" + op, {
       method: "POST",

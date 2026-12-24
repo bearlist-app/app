@@ -9,13 +9,35 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         window.rootViewController = ChecklistController()
         window.makeKeyAndVisible()
         self.window = window
+        if let url = options?[.url] as? URL {
+            _ = (window.rootViewController as? ChecklistController)?.openInvitation(url)
+        }
         return true
+    }
+    func application(_ application: UIApplication, open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        return (window?.rootViewController as? ChecklistController)?.openInvitation(url) ?? false
     }
 }
 
 final class ChecklistController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let home = URL(string: (Bundle.main.object(forInfoDictionaryKey: "BearServer") as! String) + "/app")!
-    private let browser = WKWebView()
+    private let browser: WKWebView = {
+        let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = "Mobile BearListNative"
+        return WKWebView(frame: .zero, configuration: config)
+    }()
+
+    func openInvitation(_ url: URL) -> Bool {
+        let origin = home.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard url.scheme == "bearlist", url.host == "join",
+              url.path.range(of: "^/[A-HJ-NP-Z2-9]{8}$", options: .regularExpression) != nil,
+              URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "origin" })?.value == origin,
+              let target = URL(string: home.absoluteString + "#invite=" + String(url.path.dropFirst())) else { return false }
+        loadViewIfNeeded()
+        browser.load(URLRequest(url: target))
+        return true
+    }
     private let loading = UIActivityIndicatorView(style: .medium)
     private let retry = UIButton(type: .system)
 
@@ -67,6 +89,16 @@ final class ChecklistController: UIViewController, WKNavigationDelegate, WKUIDel
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if url.scheme == "https" { decisionHandler(.allow); return }
         decisionHandler(.cancel)
+        if url.scheme == "bearlist-share", url.host == "invite", action.sourceFrame.isMainFrame,
+           webView.url == home, url.path.range(of: "^/[A-HJ-NP-Z2-9]{8}$", options: .regularExpression) != nil {
+            let code = String(url.path.dropFirst())
+            let link = home.deletingLastPathComponent().appendingPathComponent("join").absoluteString + "#" + code
+            let sheet = UIActivityViewController(activityItems: ["邀请你加入小熊日程协作清单\n" + link + "\n邀请码 " + code], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            present(sheet, animated: true)
+            return
+        }
         if action.targetFrame?.isMainFrame == true && ["alipays","weixin","snssdk1128"].contains(url.scheme ?? "") {
             UIApplication.shared.open(url)
         }

@@ -17,17 +17,35 @@ type Room struct {
 	Activity []syncdb.Event `json:"activity"`
 }
 
+// Invite contains only the fields an authenticated recipient may preview.
+// Applicants is populated for the list owner alone.
+type Invite struct {
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Owner      string   `json:"owner"`
+	Code       string   `json:"code"`
+	Approval   bool     `json:"approval"`
+	Expires    int64    `json:"expires"`
+	Status     string   `json:"status"`
+	Applicants []string `json:"applicants,omitempty"`
+}
+
 type Request struct {
-	Action string        `json:"action"`
-	ID     string        `json:"id"`
-	Member string        `json:"member"`
-	Items  []syncdb.Item `json:"items"`
+	Code     string        `json:"code,omitempty"`
+	Days     int           `json:"days,omitempty"`
+	Approval bool          `json:"approval,omitempty"`
+	Action   string        `json:"action"`
+	ID       string        `json:"id"`
+	Member   string        `json:"member"`
+	Items    []syncdb.Item `json:"items"`
 }
 type Response struct {
-	Version int           `json:"version"`
-	User    string        `json:"user"`
-	Rooms   []Room        `json:"rooms"`
-	Items   []syncdb.Item `json:"items"`
+	Invites  []Invite      `json:"invites,omitempty"`
+	Editable []string      `json:"editable,omitempty"`
+	Version  int           `json:"version"`
+	User     string        `json:"user"`
+	Rooms    []Room        `json:"rooms"`
+	Items    []syncdb.Item `json:"items"`
 }
 
 var roomID = regexp.MustCompile("^team:[A-Za-z0-9_-]{1,80}$")
@@ -72,6 +90,11 @@ func (v Response) validate(user string) error {
 			return fmt.Errorf("无效的协作权限")
 		}
 		rooms[r.ID] = true
+	}
+	for _, id := range v.Editable {
+		if !rooms[id] {
+			return fmt.Errorf("无效的编辑权限")
+		}
 	}
 	for _, r := range v.Items {
 		if !rooms[scope(r)] {

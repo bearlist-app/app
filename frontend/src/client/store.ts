@@ -22,13 +22,15 @@ type Bridge = {
 };
 export const api = (window as Window & { go?: { main: { App: Bridge } } }).go
   ?.main.App;
-export const manualTransfers = api?.ManualTransfers?.().catch(() => true) ?? Promise.resolve(false);
+export const manualTransfers =
+  api?.ManualTransfers?.().catch(() => true) ?? Promise.resolve(false);
 const storage = mobile ? phoneStore : api;
 const encode = (items: Item[]) => JSON.stringify({ version: 1, items });
 const decode = (s: string): Item[] => JSON.parse(s).items;
 const listeners = new Set<() => void>();
 let state = {
   ...extensionState(),
+  teamEdits: [] as string[],
   items: [] as Item[],
   url: "",
   user: "",
@@ -68,12 +70,28 @@ async function flush() {
     if (snapshot === state.items) return;
   } while (true);
 }
+export function canEditTeam(item: Item) {
+  return (
+    state.member.allowed.team === true ||
+    state.teamEdits.includes(item.kind === "list" ? item.id : item.list || "")
+  );
+}
 export function save(items: Item[], dirty = true) {
   if (dirty && !state.member.allowed.team) {
-    const prior = new Map(state.items.filter(isTeam).map(item => [item.id,item]));
-    const next = items.filter(isTeam);
-    if (prior.size !== next.length || next.some(item => prior.get(item.id)?.rev !== item.rev)) {
-      window.dispatchEvent(new CustomEvent("bear-error", {detail:"共享协作需要 VIP，已有清单仅供查看"}));
+    const locked = (item: Item) => isTeam(item) && !canEditTeam(item);
+    const prior = new Map(
+      state.items.filter(locked).map((item) => [item.id, item]),
+    );
+    const next = items.filter(locked);
+    if (
+      prior.size !== next.length ||
+      next.some((item) => prior.get(item.id)?.rev !== item.rev)
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("bear-error", {
+          detail: "共享协作需要 VIP，已有清单仅供查看",
+        }),
+      );
       return;
     }
   }
@@ -180,7 +198,8 @@ export async function login(
 ) {
   if (!storage) throw Error("无法打开客户端");
   if (mobile) await phoneStore.Login(url, user, password, original, remember);
-  else if (remember && api?.LoginRemembered) await api.LoginRemembered(user, password);
+  else if (remember && api?.LoginRemembered)
+    await api.LoginRemembered(user, password);
   else await storage.Login(url, user, password);
   localStorage.setItem("bear-login", JSON.stringify({ user }));
 }
