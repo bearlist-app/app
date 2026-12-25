@@ -18,6 +18,40 @@ public final class MainActivity extends Activity {
     private Button retry;
     private PermissionRequest mediaRequest;
     private static final int CAPTURE_REQUEST = 42;
+    private static final int MIC_REQUEST = 43;
+    private String pendingMic;
+
+    private boolean appPage() {
+        String url = browser.getUrl();
+        return url != null && own(Uri.parse(url)) && "/app".equals(Uri.parse(url).getPath());
+    }
+
+    // Some WebViews fail to enumerate input devices before Android grants
+    // RECORD_AUDIO. Ask only for a tap in the packaged app, before getUserMedia.
+    private void requestMic(WebResourceRequest req) {
+        Uri uri = req.getUrl();
+        String path = uri.getPath();
+        if (!req.isForMainFrame() || !appPage() || !"request".equals(uri.getAuthority())
+                || path == null || !path.matches("/[a-f0-9]{32}")) return;
+        String ticket = path.substring(1);
+        if (!req.hasGesture()) {
+            micResult(ticket, "gesture");
+        } else if (pendingMic != null || mediaRequest != null) {
+            micResult(ticket, "busy");
+        } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            micResult(ticket, "granted");
+        } else {
+            pendingMic = ticket;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC_REQUEST);
+        }
+    }
+
+    private void micResult(String ticket, String result) {
+        if (!appPage()) return;
+        browser.postWebMessage(new WebMessage("bearlist-mic:" + ticket + ":" + result),
+                Uri.parse(Release.ORIGIN));
+    }
     private static String permission(PermissionRequest request) {
         String[] resources = request.getResources();
         if (resources.length != 1) return null;
@@ -26,13 +60,22 @@ public final class MainActivity extends Activity {
         return null;
     }
     private boolean trustedCapture(PermissionRequest request) {
-        String url = browser.getUrl();
-        return url != null && own(Uri.parse(url)) && "/app".equals(Uri.parse(url).getPath())
-                && own(request.getOrigin()) && permission(request) != null;
+        return appPage() && own(request.getOrigin()) && permission(request) != null;
     }
 
     @Override public void onRequestPermissionsResult(int id, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(id, permissions, results);
+        if (id == MIC_REQUEST) {
+            String ticket = pendingMic;
+            pendingMic = null;
+            if (ticket != null) {
+                boolean granted = permissions.length == 1 && results.length == 1
+                        && android.Manifest.permission.RECORD_AUDIO.equals(permissions[0])
+                        && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                micResult(ticket, granted ? "granted" : "denied");
+            }
+            return;
+        }
         if (id != CAPTURE_REQUEST || mediaRequest == null) return;
         PermissionRequest request = mediaRequest;
         mediaRequest = null;
@@ -90,10 +133,10 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString()+" BearListAndroid/"+Release.VERSION);
+        s.setUserAgentString(s.getUserAgentString()+" BearListMic/1 BearListAndroid/"+Release.VERSION);
         browser.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
-                if (!trustedCapture(request) || mediaRequest != null) {
+                if (!trustedCapture(request) || mediaRequest != null || pendingMic != null) {
                     request.deny();
                 } else if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission(request)) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     request.grant(request.getResources());
@@ -115,6 +158,10 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
+                if ("bearlist-mic".equals(u.getScheme())) {
+                    requestMic(req);
+                    return true;
+                }
                 if ("https".equals(u.getScheme())) return false;
                 String page = view.getUrl();
                 if (req.isForMainFrame() && req.hasGesture() && page != null && HOME.equals(page)

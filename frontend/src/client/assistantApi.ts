@@ -84,18 +84,28 @@ export async function transcribeFile(base: string, clip: File, mode = "tasks") {
     await encodeAudio(clip),
   );
 }
-export function createRecorder(stream: MediaStream) {
-  const mimeType =
-    window.MediaRecorder &&
-    ["audio/webm", "audio/mp4", "audio/ogg"].find((t) =>
-      MediaRecorder.isTypeSupported?.(t),
-    );
-  if (!mimeType) return new WavRecorder(stream, limit);
-  return new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64000 });
+export function startRecorder(stream: MediaStream) {
+  // Android WebViews can advertise a codec but reject it at construction/start.
+  if (window.MediaRecorder) {
+    for (const mimeType of ["audio/webm", "audio/mp4", "audio/ogg"]) {
+      if (!MediaRecorder.isTypeSupported?.(mimeType)) continue;
+      try {
+        const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64000 });
+        recorder.start(1000);
+        return recorder;
+      } catch (error) {
+        if (error instanceof DOMException && ["SecurityError", "NotAllowedError"].includes(error.name)) throw error;
+      }
+    }
+  }
+  if (!window.AudioContext) throw new DOMException("Audio", "NotSupportedError");
+  const recorder = new WavRecorder(stream, limit);
+  recorder.start(1000);
+  return recorder;
 }
 export function recordingFile(
   parts: Blob[],
-  media: ReturnType<typeof createRecorder>,
+  media: ReturnType<typeof startRecorder>,
 ) {
   const mime = media.mimeType.split(";")[0];
   return new File(parts, "recording." + mime.slice(6), { type: mime });
