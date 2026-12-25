@@ -114,18 +114,19 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> browser.loadUrl(HOME));
         retry.setVisibility(View.GONE);
         frame.addView(retry, new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER));
-        // Android 15 enforces edge-to-edge for target SDK 35.
-        frame.setOnApplyWindowInsetsListener((v, insets) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+        // Older releases fit the decor and adjustResize already resizes the content.
+        // Android 15+ enforces edge-to-edge. Apply each inset once and forward
+        // zeroes so WebView also receives the keyboard-dismissed update.
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            frame.setOnApplyWindowInsetsListener((v, insets) -> {
+                int handled = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.ime();
+                android.graphics.Insets safe = insets.getInsets(handled);
                 v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            }
-            return insets;
-        });
+                return new WindowInsets.Builder(insets)
+                        .setInsets(handled, android.graphics.Insets.NONE).build();
+            });
+        }
         setContentView(frame);
         WebSettings s = browser.getSettings();
         s.setJavaScriptEnabled(true);
