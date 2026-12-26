@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import {
   ai,
-  createRecorder,
+  startRecorder,
   decodeReply,
   limit,
   recordingFile,
@@ -30,6 +30,7 @@ import { get, save } from "./store";
 import { FlagPick } from "./Editor";
 import { TimeField } from "./TimeField";
 import "./voiceQuick.css";
+import { microphone, microphoneError } from "./microphone";
 
 type Props = {
   title: string;
@@ -52,7 +53,7 @@ type Stage =
   | "review"
   | "error";
 type Retry = "record" | "send" | "extract";
-function stop(media: ReturnType<typeof createRecorder>) {
+function stop(media: ReturnType<typeof startRecorder>) {
   media.onstop = null;
   if (media.state !== "inactive") media.stop();
   media.stream.getTracks().forEach((t) => t.stop());
@@ -78,7 +79,7 @@ export function VoiceQuick({
   const [batch, setBatch] = useState<Item[]>([]);
   const [spoken, setSpoken] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const media = useRef<ReturnType<typeof createRecorder> | null>(null);
+  const media = useRef<ReturnType<typeof startRecorder> | null>(null);
   const clip = useRef<File | null>(null);
   const generation = useRef(0);
   const finish = useRef<() => void>(() => {});
@@ -176,17 +177,12 @@ export function VoiceQuick({
     show("waiting");
     let stream: MediaStream | undefined;
     try {
-      if (
-        !navigator.mediaDevices?.getUserMedia ||
-        (!window.MediaRecorder && !window.AudioContext)
-      )
-        return fail("当前环境不支持录音，请改用文字输入。", "record");
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await microphone(() => id === generation.current);
       if (id !== generation.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const recorder = createRecorder(stream);
+      const recorder = startRecorder(stream);
       media.current = recorder;
       const parts: Blob[] = [];
       let size = 0;
@@ -203,7 +199,6 @@ export function VoiceQuick({
       recorder.onerror = () => interrupt("录音中断，请重新录音。");
       // Unrequested stops (e.g. revoked permission) must never send audio.
       recorder.onstop = () => interrupt("录音已中断，未发送音频。");
-      recorder.start(1000);
       show("record");
       finish.current = () => {
         if (recorder.state === "inactive") return;
@@ -222,12 +217,7 @@ export function VoiceQuick({
     } catch (e) {
       stream?.getTracks().forEach((t) => t.stop());
       if (id === generation.current)
-        fail(
-          e instanceof DOMException && e.name === "NotAllowedError"
-            ? "请在系统或浏览器设置中允许麦克风访问。"
-            : "无法启动录音，请检查麦克风或改用文字输入。",
-          "record",
-        );
+        fail(microphoneError(e), "record");
     }
   }
 

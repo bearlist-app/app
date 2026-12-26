@@ -1,7 +1,7 @@
 import { refreshMember } from "./extensionStore";
 import "./membership.css";
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { Crown, RefreshCw } from "lucide-react";
+import { ChevronDown, Crown, RefreshCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { subscribe, get, requestAccount } from "./store";
 import { mobile } from "../mobile/mobile";
@@ -108,8 +108,9 @@ export function Membership({
           </button>
         </div>
         {!expanded && (
-          <button className="upgrade" onClick={() => show(!visible)}>
-            {visible ? "收起" : m.vip ? "续费会员" : "升级会员"}
+          <button type="button" className="upgrade" aria-expanded={visible} onClick={() => show(!visible)}>
+            <span>{visible ? "收起" : m.vip ? "续费会员" : "升级会员"}</span>
+            {mobile && account && <ChevronDown size={15} aria-hidden="true" />}
           </button>
         )}
       </header>

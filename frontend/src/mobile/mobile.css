@@ -1,6 +1,27 @@
+/* Legacy Android WebViews and iOS versions ignore dvh. Keep a full-height
+   fallback even when the task list is empty. */
+html.phone {
+  --phone-height: 100vh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+@supports (height: 100dvh) {
+  html.phone {
+    --phone-height: 100dvh;
+  }
+}
+.phone .app,
+.phone .loginPage,
+.phone .restoringLogin,
+.phone .shade,
+.phone .vq-layer,
+.phone .app.menu nav {
+  height: var(--phone-height);
+}
 .phone .app {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 .phone .phoneTabs {
   display: none;
@@ -25,12 +46,20 @@
   flex: 1 1 100%;
 }
 .phone .app.menu nav {
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: max(14px, var(--safe-left));
 }
 .phone .shade {
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.phone .dialog:not(.phoneSettings) {
+  max-height: 92%;
+  max-width: 100%;
+}
+.phone .bear-ai .ai-dialog {
+  max-height: calc(var(--phone-height) - var(--safe-top) - var(--safe-bottom) - 24px);
 }
 @media (max-width: 760px) {
   .phone .app {
@@ -118,9 +147,14 @@
   .phone .search input {
     font-size: 16px;
   }
-  .phone .dialog {
+  .phone .vq-panel {
+    right: var(--safe-right);
+    width: calc(100% - var(--safe-left) - var(--safe-right));
+    max-height: calc(100% - var(--safe-top) - 8px);
+  }
+  .phone .dialog:not(.phoneSettings) {
     width: min(95vw, 460px);
-    max-height: 85dvh;
+    max-height: 85%;
   }
   .phone .toolsGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -138,5 +172,20 @@
   }
   .phone main {
     padding: 0 12px;
+  }
+}
+
+/* Keep the task editor and controls usable on short landscape/split screens. */
+@media (max-height: 480px) {
+  .phone .head {
+    min-height: 48px;
+  }
+  .phone .app:not(.detail) .phoneTabs {
+    padding-block: 0;
+  }
+  .phone .phoneTabs button {
+    flex-direction: row;
+    min-height: 44px;
+    flex-wrap: wrap;
   }
 }
