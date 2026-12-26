@@ -238,7 +238,21 @@ async function test() {
       await shot("version");
       await tap(p.getByRole("button",{name:"刷新会员状态"}));
       await hit("续费会员");
+      await p.evaluate(() => document.documentElement.dataset.theme = "plum");
+      await p.setViewportSize({width: 346, height: 755});
+      const collapse = p.locator('.membership .upgrade[aria-expanded="true"] span');
+      assert.equal(await collapse.innerText(), "收起");
+      assert.ok(await collapse.evaluate(el => {
+        const button = el.parentElement, style = getComputedStyle(el);
+        return el.getBoundingClientRect().width >= 24 &&
+          style.webkitTextFillColor !== getComputedStyle(button).backgroundColor &&
+          button.scrollWidth <= button.clientWidth + 1 &&
+          button.getBoundingClientRect().right <= innerWidth;
+      }));
+      await p.waitForTimeout(350);
+      await shot("vip-expanded");
       await hit("收起");
+      await p.setViewportSize({width: 390, height: 844});
       await tap(p.locator('.phonePrefBar [title="关闭"]'));
       await tap(p.locator(".phoneTabs").getByText("更多"));
       await hit("AI 助手");
@@ -259,6 +273,40 @@ async function test() {
       assert.ok(writes[0].ciphertext.length > 40);
       assert.ok(!JSON.stringify(vaultRequests).includes("test-secret"));
       assert.ok(!JSON.stringify(vaultRequests).includes(model));
+      if (!kit) {
+        await p.evaluate(() => window.deny = true);
+        await hit("开始录音");
+        await p.getByText(/系统设置.*权限中允许麦克风/).waitFor();
+        await p.evaluate(() => {
+          window.deny = false;
+          window.originalRecorder = window.MediaRecorder;
+          // Simulate a recorder that stops before its first audio chunk.
+          window.MediaRecorder = class {
+            static isTypeSupported() { return true; }
+            constructor(stream) { this.stream = stream; }
+            start() { this.state = "recording"; }
+            stop() { this.state = "inactive"; this.onstop(); }
+          };
+        });
+        await hit("开始录音");
+        await tap(p.getByRole("button", {name: /停止录音/}));
+        await p.getByText("未采集到音频，请重新录音。").waitFor();
+        await p.evaluate(() => {
+          window.MediaRecorder = class {
+            static isTypeSupported() { return true; }
+            start() { throw new DOMException("codec", "NotSupportedError"); }
+          };
+        });
+        await hit("开始录音");
+        const stop = p.getByRole("button", {name: /停止录音/});
+        await stop.waitFor();
+        await p.waitForTimeout(1500);
+        await tap(stop);
+        await p.locator("audio").waitFor();
+        assert.equal(await p.evaluate(() => window.track.readyState), "ended");
+        await tap(p.locator('button[title="移除录音"]'));
+        await p.evaluate(() => window.MediaRecorder = window.originalRecorder);
+      }
       // A second installation has only the account login, no previous browser data.
       const device = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
       await device.route(/\/member\/(status|access)$/, route => route.fulfill({

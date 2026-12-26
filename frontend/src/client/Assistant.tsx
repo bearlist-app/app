@@ -17,13 +17,14 @@ import { dateKey, labels, make, type Item } from "./model";
 import { isTeam, parseQuick, repeatNames } from "./rules";
 import { get, save } from "./store";
 import "./assistant.css";
+import { microphone, microphoneError } from "./microphone";
 
 import {
   sceneAI,
   limit,
   decodeReply,
   transcribeFile,
-  createRecorder,
+  startRecorder,
   recordingFile,
 } from "./assistantApi";
 const speech = {
@@ -94,7 +95,7 @@ function Recording({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [waiting, setWaiting] = useState(false);
-  const recorder = useRef<ReturnType<typeof createRecorder> | null>(null);
+  const recorder = useRef<ReturnType<typeof startRecorder> | null>(null);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -138,12 +139,12 @@ function Recording({
     report("");
     let stream: MediaStream | undefined;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await microphone(() => alive.current);
       if (!alive.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const media = createRecorder(stream);
+      const media = startRecorder(stream);
       recorder.current = media;
       const parts: Blob[] = [];
       let bytes = 0,
@@ -164,18 +165,18 @@ function Recording({
         if (!alive.current) return;
         setRecording(false);
         if (!failed) {
+          if (!parts.length) return report("未采集到音频，请重新录音。");
           choose(recordingFile(parts, media));
           if (bytes > limit)
             report("达到录音大小上限，已保留前 20 MiB 以内的片段");
         }
       };
-      media.start(1000);
       setSeconds(0);
       setRecording(true);
-    } catch {
+    } catch (error) {
       stream?.getTracks().forEach((t) => t.stop());
       recorder.current = null;
-      report("无法录音，请检查麦克风权限或改用导入音频");
+      if (alive.current) report(microphoneError(error));
     } finally {
       setWaiting(false);
     }

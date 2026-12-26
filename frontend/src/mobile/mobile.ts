@@ -4,6 +4,26 @@ import { merge, type Item } from "../client/model";
 export const mobile = location.pathname === "/app" && !(window as any).go;
 if (mobile) {
   document.documentElement.classList.add("phone");
+  // Safari and some WebViews shrink only the visual viewport for the keyboard.
+  // Drop the override on blur, zoom or restoration to avoid a stale short layout.
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const root = document.documentElement;
+    const fitKeyboard = () => {
+      const editing = document.activeElement?.matches("input, textarea, [contenteditable=true]");
+      if (editing && Math.abs(viewport.scale - 1) < 0.01 &&
+          viewport.height > 0 && viewport.height < innerHeight - 1) {
+        root.style.setProperty("--phone-height", Math.floor(viewport.height) + "px");
+      } else {
+        root.style.removeProperty("--phone-height");
+      }
+    };
+    viewport.addEventListener("resize", fitKeyboard);
+    window.addEventListener("resize", fitKeyboard);
+    window.addEventListener("pageshow", fitKeyboard);
+    document.addEventListener("focusin", fitKeyboard);
+    document.addEventListener("focusout", () => requestAnimationFrame(fitKeyboard));
+  }
   if (
     "serviceWorker" in navigator &&
     !navigator.userAgent.includes("BearListAndroid/")
