@@ -30,7 +30,7 @@ const auth = {
 };
 (async () => {
   const browser = await (kit
-    ? webkit.launch()
+    ? webkit.launch({ executablePath: process.env.BEAR_WEBKIT })
     : chromium.launch(
         process.platform === "win32" ? { channel: "msedge" } : {},
       ));
@@ -82,18 +82,83 @@ const auth = {
     await p.getByText(/账号或密码错误/).waitFor();
     await signIn();
     await p.locator("#quick").waitFor();
+    // Check the empty state before adding tasks. A content-sized app used to
+    // leave the tabs halfway up tall screens on WebViews without dynamic units.
+    const resize = async (width, height) => {
+      await p.setViewportSize({width, height});
+      await p.waitForFunction(([w,h]) => innerWidth === w && innerHeight === h,
+        [width,height], {polling: 50, timeout: 3000});
+    };
+    for (const [width,height,top,bottom,side] of [
+      [320,568,0,0,0], [360,800,0,0,0], [390,844,47,34,0],
+      [430,932,59,34,0], [600,900,0,0,0], [740,360,0,21,44],
+      [760,375,0,0,0], [761,375,0,0,0], [844,390,0,21,47],
+      [1024,768,24,20,0], [1180,820,24,20,0], [360,440,0,0,0],
+      [360,800,0,0,0],
+    ]) {
+      await resize(width,height);
+      const layout = await p.evaluate(([top,bottom,side]) => {
+        const css = document.documentElement.style;
+        for (const [edge,n] of Object.entries({top,bottom,left:side,right:side}))
+          css.setProperty("--safe-" + edge, n + "px");
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const tabs = box(".phoneTabs"), nav = box("nav"), main = box("main");
+        return {
+          app: Math.round(box(".app").height),
+          bottom: Math.round(tabs.height ? tabs.bottom : main.bottom),
+          top: Math.round(main.top),
+          nav: nav.width > 0, tabs: tabs.height > 0,
+          fits: main.left >= side && main.right <= innerWidth - side + 1 &&
+            box("#quick").width > 0 && document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      }, [top,bottom,side]);
+      assert.deepEqual(layout, {app:height,bottom:height-bottom,top,
+        nav:width>760,tabs:width<=760,fits:true}, JSON.stringify({width,height,layout}));
+      if (width === 360 && height === 800) await shot("tall");
+      if (width === 844) await shot("landscape");
+    }
+    await p.evaluate(() => {
+      for (const edge of ["top","right","bottom","left"])
+        document.documentElement.style.removeProperty("--safe-"+edge);
+    });
+    // iOS-style visual viewport change without a layout viewport resize.
+    await p.locator("#quick").focus();
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport,"height",{configurable:true,value:420});
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    assert.equal(await p.locator(".phoneTabs").evaluate(el=>Math.round(el.getBoundingClientRect().bottom)),420);
+    await p.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+      document.activeElement.blur();
+    });
+    assert.equal(await p.locator(".phoneTabs").evaluate(el=>Math.round(el.getBoundingClientRect().bottom)),800);
+    await resize(390,844);
     const settings = async () => {
       await tab("更多");
       await tap("设置与同步");
     };
     await settings();
     await p.getByText(/上次同步/).waitFor();
+    for (const [width,height] of [[320,568],[740,360],[844,390],[1024,768],[390,844]]) {
+      await resize(width,height);
+      const sheet = await p.locator(".phoneSettings").boundingBox();
+      assert.ok(sheet.x >= -1 && sheet.y >= -1 && sheet.width + sheet.x <= width + 1 &&
+        sheet.height + sheet.y <= height + 1);
+      assert.ok(await p.locator(".phonePrefContent").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    }
     await p.getByLabel("同步方式").selectOption("0");
     await p.locator('.dialog [title="关闭"]').tap();
     const create = async (title) => {
       await p.locator("#quick").fill(title);
       await p.locator('[title="保存任务"]').tap();
       await p.getByLabel("备注", { exact: true }).fill("已保存的备注");
+      assert.equal(await p.locator(".phoneTabs").isVisible(),false);
+      await resize(844,390);
+      assert.ok(await p.locator(".editor").isVisible());
+      assert.ok(await p.locator("main").isVisible());
+      await resize(390,844);
       await p.locator('[title="关闭详情"]').tap();
     };
     await tab("收集箱");
