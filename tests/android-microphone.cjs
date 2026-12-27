@@ -2,6 +2,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+// WebView's communication-device enumeration checks both permissions even
+// when the user has already granted microphone access.
+const manifest = fs.readFileSync(require.resolve("../apps/android/AndroidManifest.xml"), "utf8");
+for (const name of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]) {
+  assert.ok(manifest.includes('android:name="android.permission.' + name + '"'),
+    "Missing Android WebView audio permission: " + name);
+}
 const ts = require("../frontend/node_modules/typescript");
 const source = fs.readFileSync(require.resolve("../frontend/src/client/microphone.ts"), "utf8");
 const { outputText } = ts.transpileModule(source, {

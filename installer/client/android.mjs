@@ -226,6 +226,16 @@ export function android(cfg, out, tmp, initKey) {
     ["dump", "badging", path.relative(tmp, apk)],
     { cwd: tmp, stdio: "pipe" },
   );
+  // Check the packaged manifest, not only the source used by the frontend tests.
+  const permissions = run(
+    tool("aapt2"),
+    ["dump", "permissions", path.relative(tmp, apk)],
+    { cwd: tmp, stdio: "pipe" },
+  );
+  for (const name of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]) {
+    if (!permissions.includes("uses-permission: name='android.permission." + name + "'"))
+      throw Error("APK 缺少 WebView 录音所需的权限 " + name);
+  }
   if (!/application(?:-icon-\d+:|:.*icon=)'res\/drawable[^']*\/bear\.png'/.test(badging))
     throw Error("APK 缺少小熊启动图标");
   if (
