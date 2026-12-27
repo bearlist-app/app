@@ -4,6 +4,16 @@ import fs from "node:fs";
 import { config, origin, root, read, publishDirectory } from "./lib.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { verifyAndroidAssets } from "./android.mjs";
+
+test("APK 按 Android 原始路径检查嵌套脚本、样式和字体", () => {
+  const files = ["index.html", "assets/main.js", "assets/main.css", "assets/font.woff2"];
+  const entries = files.map((file) => "assets/" + file);
+  verifyAndroidAssets(entries.join("\r\n"), files);
+  const windows = entries.map((name) => name.replace("assets/assets/", "assets/assets\\"));
+  assert.throws(() => verifyAndroidAssets(windows.join("\n"), files), /反斜杠/);
+  assert.throws(() => verifyAndroidAssets(entries.slice(0, -1).join("\n"), files), /font.woff2/);
+});
 
 test("发布地址规范化并拒绝不安全或含路径的目标", () => {
   assert.equal(origin("https://Example.org:443/"), "https://example.org");
