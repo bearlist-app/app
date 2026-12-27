@@ -16,16 +16,12 @@ import {
 import pkg from "../../package.json";
 import { mobile } from "../mobile/mobile";
 import { SettingsExtension } from "./extensions";
-import { Updates } from "./Updates";
+import { Updates, AndroidUpdate } from "./Updates";
+import { androidUpdates, androidVersion } from "./androidUpdates";
 import { WidgetSettings } from "./WidgetSettings";
 import type { WidgetControls } from "./Widget";
 import { api, get, save, sync, logout, schedule, importLocal } from "./store";
 
-// The Android shell appends the signed package version. Cloud builds of
-// the PWA ship independently, so identify the loaded bundle there.
-const androidVersion = /\bBearListAndroid\/(\d+\.\d+\.\d+)\b/.exec(
-  navigator.userAgent,
-)?.[1];
 const webBuild = /\/index-([\w-]+)\.js$/.exec(import.meta.url)?.[1];
 
 const tabs = [
@@ -265,6 +261,7 @@ export function Settings({ widgets }: { widgets: WidgetControls }) {
                 : "网页版 · " + (webBuild || "开发构建")}
             </b>
           </div>
+          {androidUpdates && <AndroidUpdate />}
           <div className="phoneStorage">
             <span>
               <HardDrive size={18} />
