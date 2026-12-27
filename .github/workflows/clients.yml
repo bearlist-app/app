@@ -73,6 +73,7 @@ jobs:
           source tools/mirrors.sh
           (cd frontend && npm ci && npm run build:client)
           node tests/android-microphone.cjs
+          node --test tests/android-updates.cjs
           if [[ $TARGET == desktop ]]; then go test -tags clientrelease,webkit2_41 ./...; fi
       - name: Package clients with the configured Cloud address
         env:

@@ -119,9 +119,13 @@ export function android(cfg, out, tmp, initKey) {
     path.join(tmp, "Release.java"),
     'package ltd.enas.bearlist; final class Release { static final String ORIGIN="' +
       cfg.server +
+      '", UPDATES="' +
+      cfg.updates +
       '", VERSION="' +
       cfg.version +
-      '"; }',
+      '"; static final int BUILD=' +
+      cfg.buildNumber +
+      "; }",
   );
   const cwd = { cwd: tmp };
   run(tool("aapt2"), ["compile", "--dir", "res", "-o", "res.zip"], cwd);
