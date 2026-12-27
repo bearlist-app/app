@@ -300,7 +300,7 @@ export function Editor({
             readOnly={readOnly}
             placeholder="任务标题"
             onChange={(e) =>
-              patch({ title: e.target.value.replaceAll("\n", "") })
+              patch({ title: e.target.value.replace(/\n/g, "") })
             }
             onBlur={() => {
               if (!r.title.trim()) patch({ title: "未命名任务" });
