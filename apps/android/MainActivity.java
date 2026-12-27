@@ -9,10 +9,16 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.*;
 import android.graphics.Color;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.util.Collections;
 import java.util.Locale;
+import javax.net.ssl.HttpsURLConnection;
 
-/** The app shell is packaged locally. Only API requests go to the configured origin. */
+/** The app shell is packaged locally. Cloud and update requests use separate origins. */
 public final class MainActivity extends Activity {
     private WebView browser;
     private Button retry;
@@ -88,6 +94,55 @@ public final class MainActivity extends Activity {
         return "https".equals(uri.getScheme()) && Uri.parse(HOME).getAuthority().equals(uri.getAuthority());
     }
 
+    // WebView calls this on a worker thread. Never forward the Cloud request,
+    // cookies or authorization headers to the public download catalog.
+    private static WebResourceResponse androidCatalog() {
+        HttpsURLConnection connection = null;
+        byte[] data = new byte[0];
+        int status = 503;
+        try {
+            connection = (HttpsURLConnection) new URL(Release.UPDATES + "/api/catalog?device=downloads").openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setConnectTimeout(6000);
+            connection.setReadTimeout(8000);
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.setRequestProperty("User-Agent", "BearListAndroid/" + Release.VERSION);
+            if (connection.getResponseCode() == 200) {
+                try (InputStream in = connection.getInputStream()) {
+                    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                    byte[] buffer = new byte[4096];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) {
+                        if (bytes.size() + n > 256 * 1024) throw new IOException("Catalog too large");
+                        bytes.write(buffer, 0, n);
+                    }
+                    data = bytes.toByteArray();
+                    status = 200;
+                }
+            }
+        } catch (IOException ignored) {
+            // Offline use must not block startup.
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        return new WebResourceResponse("application/json", "UTF-8", status,
+                status == 200 ? "OK" : "Unavailable", Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(data));
+    }
+
+    private void openUpdate(WebResourceRequest req) {
+        String url = req.getUrl().toString();
+        if (!req.isForMainFrame() || !req.hasGesture() || !appPage()
+                || !url.matches("bearlist-update://download/[a-f0-9]{48}")) return;
+        Uri page = Uri.parse(Release.UPDATES + "/download?apk=" + req.getUrl().getLastPathSegment());
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, page).addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (android.content.ActivityNotFoundException | SecurityException error) {
+            Toast.makeText(this, "无法打开浏览器，请到小熊日程官网下载更新", Toast.LENGTH_LONG).show();
+        }
+    }
+
     // Accept a code only. Never navigate to an externally supplied server.
     private String invitation(Intent intent) {
         Uri uri = intent == null ? null : intent.getData();
@@ -134,7 +189,8 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString()+" BearListMic/1 BearListAndroid/"+Release.VERSION);
+        s.setUserAgentString(s.getUserAgentString()+" BearListMic/1 BearListUpdates/"+Release.BUILD
+                +" BearListAndroid/"+Release.VERSION);
         browser.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
                 if (!trustedCapture(request) || mediaRequest != null || pendingMic != null) {
@@ -159,6 +215,10 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
+                if ("bearlist-update".equals(u.getScheme())) {
+                    openUpdate(req);
+                    return true;
+                }
                 if ("bearlist-mic".equals(u.getScheme())) {
                     requestMic(req);
                     return true;
@@ -187,6 +247,8 @@ public final class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (!own(u) || !"GET".equals(req.getMethod())) return null;
+                if (!req.isForMainFrame() && (Release.ORIGIN + "/__bearlist/android-updates").equals(u.toString()))
+                    return androidCatalog();
                 String p = u.getPath();
                 if ("/app".equals(p)) p = "/index.html";
                 if (!p.matches("/(index[.]html|manifest[.]webmanifest|bear[.]svg|bear-(192|512)[.]png|assets/[a-zA-Z0-9._-]+)")) return null;

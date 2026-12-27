@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { api, manualTransfers, prepareUpdate } from "./store";
 import pkg from "../../package.json";
-import { Download, X } from "lucide-react";
+import { Download, RefreshCw, X } from "lucide-react";
+import {
+  androidStatus,
+  androidUpdates,
+  checkAndroid,
+  openAndroidDownload,
+  snoozeAndroid,
+  startAndroidUpdates,
+  subscribeAndroid,
+} from "./androidUpdates";
 import "./updates.css";
 
 let status = {
@@ -52,16 +61,59 @@ async function install() {
 }
 
 export async function startUpdates() {
+  if (androidUpdates) return startAndroidUpdates();
   if (!api?.CheckUpdate) return;
   if (await manualTransfers) return set({ manual: true });
   void check();
   window.setInterval(check, 6 * 60 * 60 * 1000);
+}
+export function AndroidUpdate({ notice = false }: { notice?: boolean }) {
+  const { show, busy, message, version } = useSyncExternalStore(
+    subscribeAndroid,
+    androidStatus,
+  );
+  if (notice && !show) return null;
+  return (
+    <section
+      className={notice ? "apkUpdate apkNotice" : "apkUpdate"}
+      aria-label={notice ? "更新提醒" : "软件更新"}
+    >
+      <div role="status">
+        <b>{version ? "发现新版本 " + version : "软件更新"}</b>
+        <small>{notice ? "下载后直接覆盖安装" : message}</small>
+      </div>
+      {notice ? (
+        <button aria-label="稍后提醒" onClick={snoozeAndroid}>
+          <X size={18} />
+        </button>
+      ) : version ? (
+        <button
+          disabled={busy}
+          aria-label="检查更新"
+          title="检查更新"
+          onClick={checkAndroid}
+        >
+          <RefreshCw size={17} />
+        </button>
+      ) : (
+        <button disabled={busy} onClick={checkAndroid}>
+          检查更新
+        </button>
+      )}
+      {version && (
+        <button className="primary" onClick={openAndroidDownload}>
+          去更新
+        </button>
+      )}
+    </section>
+  );
 }
 export function Updates({ notice = false }: { notice?: boolean }) {
   const { ready, message, busy, dismissed } = useSyncExternalStore(
     subscribe,
     () => status,
   );
+  if (androidUpdates) return <AndroidUpdate notice={notice} />;
   if (notice && (!api?.CheckUpdate || !ready || dismissed || busy)) return null;
   return (
     <section
