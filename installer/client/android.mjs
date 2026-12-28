@@ -1,7 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { bin, hash, read, run, web, win, write } from "./lib.mjs";
+import { bin, copyTree, hash, read, run, web, win, write } from "./lib.mjs";
+
+// Check the actual ZIP names, before any host-side path normalization.
+export function verifyAndroidAssets(listing, files) {
+  const entries = new Set(listing.split(/\r?\n/));
+  for (const name of entries) {
+    if (name.includes("\\")) throw Error("APK 路径含反斜杠 " + name);
+  }
+  for (const file of files) {
+    if (!entries.has("assets/" + file)) throw Error("APK 缺少资源 " + file);
+  }
+}
 
 function sdk() {
   const env = process.env;
@@ -149,8 +160,6 @@ export function android(cfg, out, tmp, initKey) {
       String(cfg.buildNumber),
       "--version-name",
       cfg.version,
-      "-A",
-      path.relative(tmp, web),
       "res.zip",
     ],
     cwd,
@@ -189,7 +198,10 @@ export function android(cfg, out, tmp, initKey) {
     ],
     cwd,
   );
-  run(jdk("jar"), ["uf", "app.apk", "-C", "dex", "classes.dex"], cwd);
+  // Windows aapt2 -A can write assets/assets\index.js, which Android's
+  // AssetManager cannot open. jar uses ZIP separators on every host.
+  copyTree(web, path.join(tmp, "assets"));
+  run(jdk("jar"), ["uf", "app.apk", "assets", "-C", "dex", "classes.dex"], cwd);
   run(tool("zipalign"), ["-f", "4", "app.apk", "aligned.apk"], cwd);
   const apk = path.join(out, "BearList-" + cfg.version + "-android.apk");
   const signer = path.join(tools, "lib/apksigner.jar");
@@ -221,11 +233,28 @@ export function android(cfg, out, tmp, initKey) {
     "--print-certs",
     apk,
   ]);
+  const files = fs.readdirSync(web, { recursive: true })
+    .filter((name) => fs.statSync(path.join(web, name)).isFile())
+    .map((name) => name.split(path.sep).join("/"));
+  verifyAndroidAssets(
+    run(jdk("jar"), ["tf", apk], { stdio: "pipe" }),
+    ["index.html", ...files],
+  );
   const badging = run(
     tool("aapt2"),
     ["dump", "badging", path.relative(tmp, apk)],
     { cwd: tmp, stdio: "pipe" },
   );
+  // Check the packaged manifest, not only the source used by the frontend tests.
+  const permissions = run(
+    tool("aapt2"),
+    ["dump", "permissions", path.relative(tmp, apk)],
+    { cwd: tmp, stdio: "pipe" },
+  );
+  for (const name of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]) {
+    if (!permissions.includes("uses-permission: name='android.permission." + name + "'"))
+      throw Error("APK 缺少 WebView 录音所需的权限 " + name);
+  }
   if (!/application(?:-icon-\d+:|:.*icon=)'res\/drawable[^']*\/bear\.png'/.test(badging))
     throw Error("APK 缺少小熊启动图标");
   if (
