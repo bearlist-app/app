@@ -27,7 +27,10 @@ if (!mobile) extensionModules.push(["integrations", "第三方关联", Link2]);
 export const plannerShortcut = (page: string) => page === "timeline";
 function locked(page: string) {
   const { member } = get();
-  return Object.hasOwn(member.vipOnly, page) && member.allowed[page] !== true;
+  return (
+    Object.prototype.hasOwnProperty.call(member.vipOnly, page) &&
+    member.allowed[page] !== true
+  );
 }
 export function ExtensionBadge({ page }: { page: string }) {
   return locked(page) && get().member.vipOnly[page] ? (

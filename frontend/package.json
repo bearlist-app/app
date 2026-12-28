@@ -1,6 +1,6 @@
 {
   "name": "bearlist",
-  "version": "2.2.15",
+  "version": "2.2.16",
   "description": "",
   "scripts": {
     "build": "npm run build:client",

@@ -256,7 +256,7 @@ export function Login({ ready }: { ready: () => Promise<void> }) {
       navigator.serviceWorker.removeEventListener("message", refresh);
   }, [pair]);
   const creating = signup && !bind;
-  const social = Object.hasOwn(methods, mode);
+  const social = Object.prototype.hasOwnProperty.call(methods, mode);
   const providers = Object.entries(methods).filter(([k]) => opt[k]);
   function change(k: string) {
     fail("");

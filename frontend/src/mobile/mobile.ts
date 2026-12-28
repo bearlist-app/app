@@ -111,6 +111,13 @@ function headers(user: string, pass: string) {
     btoa(String.fromCharCode(...new TextEncoder().encode(user + ":" + pass)))
   );
 }
+// Older WebViews support abortable fetch but not AbortSignal.timeout.
+function timeoutSignal(ms: number) {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
 async function request(auth: string, body?: string, etag = "") {
   const response = await fetch(endpoint, {
     method: body ? "PUT" : "GET",
@@ -118,7 +125,7 @@ async function request(auth: string, body?: string, etag = "") {
     credentials: "omit",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(30000),
+    signal: timeoutSignal(30000),
     headers: {
       Authorization: auth,
       ...(body
@@ -188,7 +195,7 @@ async function verifyAccount(user: string, auth: string) {
     headers: { Authorization: auth },
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: timeoutSignal(15000),
   });
   if (res.status === 401) return false;
   if (!res.ok) throw Error("无法连接小熊日程服务器");
@@ -224,7 +231,7 @@ export const phoneStore = {
       redirect: "error",
       credentials: "omit",
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
+      signal: timeoutSignal(30000),
       headers: {
         "Content-Type": "application/json",
         Authorization: authorization,
@@ -254,7 +261,7 @@ export const phoneStore = {
       credentials: "omit",
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(op === "sync/changes" ? 60000 : 15000),
+      signal: timeoutSignal(op === "sync/changes" ? 60000 : 15000),
       headers: {
         "Content-Type": "application/json",
         "X-Bear-App": "1",
